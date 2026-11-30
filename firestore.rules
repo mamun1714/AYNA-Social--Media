@@ -1,0 +1,178 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.admin == true;
+    }
+
+    // USER PROFILES
+    match /users/{uid} {
+      allow create: if isOwner(uid)
+        && !request.resource.data.keys().hasAny([
+          'admin', 'role', 'balance', 'earnings'
+        ]);
+
+      allow read: if signedIn();
+
+      allow update: if isOwner(uid)
+        && !request.resource.data.diff(resource.data)
+          .affectedKeys().hasAny([
+            'admin', 'role', 'balance', 'earnings'
+          ]);
+
+      allow delete: if isAdmin();
+    }
+
+    // POSTS
+    match /posts/{postId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update, delete: if signedIn()
+        && (
+          resource.data.userId == request.auth.uid
+          || isAdmin()
+        );
+    }
+
+    // COMMENTS
+    match /comments/{commentId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update, delete: if signedIn()
+        && (
+          resource.data.userId == request.auth.uid
+          || isAdmin()
+        );
+    }
+
+    // STORIES
+    match /stories/{storyId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update, delete: if signedIn()
+        && (
+          resource.data.userId == request.auth.uid
+          || isAdmin()
+        );
+    }
+
+    // FRIEND REQUESTS
+    match /friendRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.senderId == request.auth.uid;
+
+      allow read, delete: if signedIn()
+        && (
+          resource.data.senderId == request.auth.uid
+          || resource.data.receiverId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow update: if signedIn()
+        && (
+          resource.data.receiverId == request.auth.uid
+          || isAdmin()
+        );
+    }
+
+    // NOTIFICATIONS
+    match /notifications/{notificationId} {
+      allow create: if signedIn()
+        && request.resource.data.senderId == request.auth.uid;
+
+      allow read, update: if signedIn()
+        && resource.data.receiverId == request.auth.uid;
+
+      allow delete: if isAdmin();
+    }
+
+    // REPORTS
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.reporterId == request.auth.uid;
+
+      allow read, update, delete: if isAdmin();
+    }
+
+    // FOLLOWERS
+    match /followers/{followId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.followerId == request.auth.uid;
+
+      allow delete: if signedIn()
+        && resource.data.followerId == request.auth.uid;
+    }
+
+    // BLOCKED USERS
+    match /blockedUsers/{blockId} {
+      allow read: if signedIn()
+        && resource.data.blockerId == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.blockerId == request.auth.uid;
+
+      allow delete: if signedIn()
+        && resource.data.blockerId == request.auth.uid;
+    }
+
+    // CREATOR EARNINGS
+    match /creatorEarnings/{earningId} {
+      allow read: if signedIn()
+        && (
+          resource.data.creatorId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow write: if false;
+    }
+
+    // PAYOUT REQUESTS
+    match /payoutRequests/{payoutId} {
+      allow create: if signedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      allow read: if signedIn()
+        && (
+          resource.data.creatorId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    // PLATFORM REVENUE
+    match /platformRevenue/{revenueId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // DEFAULT DENY
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
