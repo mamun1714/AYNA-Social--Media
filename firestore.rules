@@ -8,31 +8,78 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isOwner(uid) {
+    function owner(uid) {
       return signedIn() && request.auth.uid == uid;
     }
 
-    function isAdmin() {
+    function admin() {
       return signedIn()
-        && request.auth.token.admin == true;
+        && request.auth.token.get('admin', false) == true;
     }
 
-    // USER PROFILES
-    match /users/{uid} {
-      allow create: if isOwner(uid)
-        && !request.resource.data.keys().hasAny([
-          'admin', 'role', 'balance', 'earnings'
-        ]);
+    function validText(value) {
+      return value is string && value.size() <= 10000;
+    }
 
+    // USERS
+    match /users/{uid} {
       allow read: if signedIn();
 
-      allow update: if isOwner(uid)
-        && !request.resource.data.diff(resource.data)
-          .affectedKeys().hasAny([
-            'admin', 'role', 'balance', 'earnings'
-          ]);
+      allow create: if owner(uid)
+        && !request.resource.data.keys().hasAny([
+          'admin', 'role', 'balance',
+          'earnings', 'isAdmin'
+        ]);
 
-      allow delete: if isAdmin();
+      allow update: if (
+        owner(uid)
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'name', 'email', 'photoUrl',
+            'bio'
+          ])
+      ) || (
+        admin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'accountStatus'
+          ])
+      );
+
+      allow delete: if admin();
+
+      // FOLLOWING
+      match /following/{targetUid} {
+        allow read: if owner(uid);
+
+        allow create, delete: if owner(uid)
+          && targetUid != uid;
+      }
+
+      // FOLLOWERS
+      match /followers/{followerUid} {
+        allow read: if signedIn();
+
+        allow create, delete: if owner(followerUid)
+          && followerUid != uid;
+      }
+
+      // FRIENDS
+      match /friends/{friendUid} {
+        allow read: if owner(uid);
+
+        allow create, delete: if signedIn()
+          && (owner(uid) || owner(friendUid))
+          && friendUid != uid;
+      }
+
+      // BLOCKED USERS
+      match /blockedUsers/{blockedUid} {
+        allow read: if owner(uid);
+
+        allow create, delete: if owner(uid)
+          && blockedUid != uid;
+      }
     }
 
     // POSTS
@@ -40,27 +87,85 @@ service cloud.firestore {
       allow read: if signedIn();
 
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.content is string
+        && request.resource.data.likesCount == 0
+        && request.resource.data.commentsCount == 0
+        && request.resource.data.keys().hasOnly([
+          'userId', 'userName', 'content',
+          'mediaUrl', 'mediaType', 'timestamp',
+          'likesCount', 'commentsCount', 'status'
+        ]);
 
-      allow update, delete: if signedIn()
-        && (
-          resource.data.userId == request.auth.uid
-          || isAdmin()
-        );
-    }
+      allow update: if (
+        signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'status'
+          ])
+        && request.resource.data.status == 'pending_review'
+      ) || (
+        admin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'status'
+          ])
+      ) || (
+        signedIn()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'commentsCount'
+          ])
+        && request.resource.data.commentsCount
+          == resource.data.commentsCount + 1
+      );
 
-    // COMMENTS
-    match /comments/{commentId} {
-      allow read: if signedIn();
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid
+            || admin());
 
-      allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+      // LIKES
+      match /likes/{likerUid} {
+        allow read: if signedIn();
 
-      allow update, delete: if signedIn()
-        && (
-          resource.data.userId == request.auth.uid
-          || isAdmin()
-        );
+        allow create: if owner(likerUid)
+          && request.resource.data.keys().hasOnly([
+            'createdAt'
+          ]);
+
+        allow delete: if owner(likerUid);
+      }
+
+      // COMMENTS AND REPLIES
+      match /comments/{commentId} {
+        allow read: if signedIn();
+
+        allow create: if signedIn()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.parentCommentId
+            == null
+            || (
+              signedIn()
+              && request.resource.data.userId == request.auth.uid
+              && request.resource.data.text is string
+              && request.resource.data.parentCommentId is string
+            );
+
+        allow update: if signedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'text'
+            ]);
+
+        allow delete: if signedIn()
+          && (resource.data.userId == request.auth.uid
+              || admin());
+      }
     }
 
     // STORIES
@@ -68,106 +173,83 @@ service cloud.firestore {
       allow read: if signedIn();
 
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.mediaType is string
+        && request.resource.data.keys().hasOnly([
+          'userId', 'userName', 'text',
+          'mediaUrl', 'mediaType',
+          'createdAt', 'expiresAt'
+        ]);
 
       allow update, delete: if signedIn()
-        && (
-          resource.data.userId == request.auth.uid
-          || isAdmin()
-        );
+        && (resource.data.userId == request.auth.uid
+            || admin());
     }
 
     // FRIEND REQUESTS
     match /friendRequests/{requestId} {
       allow create: if signedIn()
-        && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'from', 'to', 'status', 'createdAt'
+        ]);
 
-      allow read, delete: if signedIn()
-        && (
-          resource.data.senderId == request.auth.uid
-          || resource.data.receiverId == request.auth.uid
-          || isAdmin()
-        );
+      allow read: if signedIn()
+        && (resource.data.from == request.auth.uid
+            || resource.data.to == request.auth.uid
+            || admin());
 
-      allow update: if signedIn()
-        && (
-          resource.data.receiverId == request.auth.uid
-          || isAdmin()
-        );
+      allow delete: if signedIn()
+        && (resource.data.from == request.auth.uid
+            || resource.data.to == request.auth.uid
+            || admin());
+
+      allow update: if false;
     }
 
     // NOTIFICATIONS
     match /notifications/{notificationId} {
       allow create: if signedIn()
-        && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.fromUserId == request.auth.uid
+        && request.resource.data.userId is string
+        && request.resource.data.read == false
+        && request.resource.data.keys().hasOnly([
+          'userId', 'fromUserId', 'type',
+          'refId', 'message', 'read', 'createdAt'
+        ]);
 
-      allow read, update: if signedIn()
-        && resource.data.receiverId == request.auth.uid;
+      allow read: if signedIn()
+        && resource.data.userId == request.auth.uid;
 
-      allow delete: if isAdmin();
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'read'
+          ])
+        && request.resource.data.read == true;
+
+      allow delete: if admin();
     }
 
     // REPORTS
     match /reports/{reportId} {
       allow create: if signedIn()
-        && request.resource.data.reporterId == request.auth.uid;
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'postId', 'authorId', 'targetUserId',
+          'reporterId', 'reason', 'status',
+          'createdAt'
+        ]);
 
-      allow read, update, delete: if isAdmin();
-    }
-
-    // FOLLOWERS
-    match /followers/{followId} {
-      allow read: if signedIn();
-
-      allow create: if signedIn()
-        && request.resource.data.followerId == request.auth.uid;
-
-      allow delete: if signedIn()
-        && resource.data.followerId == request.auth.uid;
-    }
-
-    // BLOCKED USERS
-    match /blockedUsers/{blockId} {
-      allow read: if signedIn()
-        && resource.data.blockerId == request.auth.uid;
-
-      allow create: if signedIn()
-        && request.resource.data.blockerId == request.auth.uid;
-
-      allow delete: if signedIn()
-        && resource.data.blockerId == request.auth.uid;
-    }
-
-    // CREATOR EARNINGS
-    match /creatorEarnings/{earningId} {
-      allow read: if signedIn()
-        && (
-          resource.data.creatorId == request.auth.uid
-          || isAdmin()
-        );
-
-      allow write: if false;
-    }
-
-    // PAYOUT REQUESTS
-    match /payoutRequests/{payoutId} {
-      allow create: if signedIn()
-        && request.resource.data.creatorId == request.auth.uid
-        && request.resource.data.status == 'pending';
-
-      allow read: if signedIn()
-        && (
-          resource.data.creatorId == request.auth.uid
-          || isAdmin()
-        );
-
-      allow update, delete: if isAdmin();
-    }
-
-    // PLATFORM REVENUE
-    match /platformRevenue/{revenueId} {
-      allow read: if isAdmin();
-      allow write: if false;
+      allow read, update, delete: if admin();
     }
 
     // DEFAULT DENY
