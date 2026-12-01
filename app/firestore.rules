@@ -4,182 +4,256 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // AUTHENTICATION
     function signedIn() {
       return request.auth != null;
     }
 
     function isOwner(userId) {
-      return signedIn() && request.auth.uid == userId;
+      return signedIn()
+        && request.auth.uid == userId;
     }
 
+    // ADMIN VERIFICATION
     function isAdmin() {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.admin == true;
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.get('admin', false) == true;
+    }
+
+    // CHECK DOCUMENT OWNER
+    function ownsDocument() {
+      return signedIn()
+        && resource.data.userId == request.auth.uid;
     }
 
     // USERS
     match /users/{userId} {
-      allow read: if signedIn()
-                  && (isOwner(userId) || isAdmin());
+
+      allow read: if isOwner(userId) || isAdmin();
 
       allow create: if isOwner(userId)
-                    && request.resource.data.admin == false;
+        && (
+          !('admin' in request.resource.data)
+          || request.resource.data.admin == false
+        )
+        && (
+          !('role' in request.resource.data)
+          || request.resource.data.role == 'user'
+        );
 
       allow update: if isOwner(userId)
-                    && request.resource.data.admin == resource.data.admin
-                    && request.resource.data.diff(resource.data)
-                       .affectedKeys()
-                       .hasNone(['admin', 'role', 'balance', 'earnings']);
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasNone([
+            'admin',
+            'role',
+            'balance',
+            'earnings',
+            'isAdmin',
+            'permissions'
+          ]);
 
       allow delete: if isAdmin();
     }
 
     // POSTS
     match /posts/{postId} {
+
       allow read: if signedIn();
 
       allow create: if signedIn()
-                    && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid;
 
-      allow update: if signedIn()
-                    && (
-                      resource.data.userId == request.auth.uid
-                      || isAdmin()
-                    );
+      allow update: if isAdmin()
+        || (
+          ownsDocument()
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasNone(['userId', 'createdAt'])
+        );
 
-      allow delete: if signedIn()
-                    && (
-                      resource.data.userId == request.auth.uid
-                      || isAdmin()
-                    );
+      allow delete: if ownsDocument() || isAdmin();
     }
 
     // COMMENTS
     match /comments/{commentId} {
+
       allow read: if signedIn();
 
       allow create: if signedIn()
-                    && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid;
 
-      allow update, delete: if signedIn()
-                            && (
-                              resource.data.userId == request.auth.uid
-                              || isAdmin()
-                            );
+      allow update: if isAdmin()
+        || (
+          ownsDocument()
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasNone(['userId', 'createdAt'])
+        );
+
+      allow delete: if ownsDocument() || isAdmin();
     }
 
     // STORIES
     match /stories/{storyId} {
+
       allow read: if signedIn();
 
       allow create: if signedIn()
-                    && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid;
 
-      allow update, delete: if signedIn()
-                            && (
-                              resource.data.userId == request.auth.uid
-                              || isAdmin()
-                            );
+      allow update: if isAdmin()
+        || (
+          ownsDocument()
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasNone(['userId', 'createdAt'])
+        );
+
+      allow delete: if ownsDocument() || isAdmin();
     }
 
     // FRIEND REQUESTS
     match /friendRequests/{requestId} {
+
       allow read: if signedIn()
-                  && (
-                    resource.data.senderId == request.auth.uid
-                    || resource.data.receiverId == request.auth.uid
-                    || isAdmin()
-                  );
+        && (
+          resource.data.senderId == request.auth.uid
+          || resource.data.receiverId == request.auth.uid
+          || isAdmin()
+        );
 
       allow create: if signedIn()
-                    && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.receiverId != request.auth.uid;
 
-      allow update: if signedIn()
-                    && (
-                      resource.data.receiverId == request.auth.uid
-                      || isAdmin()
-                    );
+      allow update: if isAdmin()
+        || (
+          signedIn()
+          && resource.data.receiverId == request.auth.uid
+          && request.resource.data.senderId == resource.data.senderId
+          && request.resource.data.receiverId == resource.data.receiverId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'updatedAt',
+              'respondedAt'
+            ])
+        );
 
       allow delete: if signedIn()
-                    && (
-                      resource.data.senderId == request.auth.uid
-                      || resource.data.receiverId == request.auth.uid
-                      || isAdmin()
-                    );
+        && (
+          resource.data.senderId == request.auth.uid
+          || resource.data.receiverId == request.auth.uid
+          || isAdmin()
+        );
     }
 
     // NOTIFICATIONS
     match /notifications/{notificationId} {
-      allow read, update: if signedIn()
-                          && resource.data.receiverId == request.auth.uid;
+
+      allow read: if signedIn()
+        && resource.data.receiverId == request.auth.uid;
 
       allow create: if signedIn()
-                    && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.senderId == request.auth.uid;
+
+      allow update: if signedIn()
+        && resource.data.receiverId == request.auth.uid
+        && request.resource.data.receiverId == resource.data.receiverId
+        && request.resource.data.senderId == resource.data.senderId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasNone([
+            'receiverId',
+            'senderId',
+            'createdAt'
+          ]);
 
       allow delete: if isAdmin();
     }
 
     // REPORTS
     match /reports/{reportId} {
+
       allow create: if signedIn()
-                    && request.resource.data.reporterId == request.auth.uid;
+        && request.resource.data.reporterId == request.auth.uid;
 
       allow read, update, delete: if isAdmin();
     }
 
     // FOLLOWERS
     match /followers/{followId} {
+
       allow read: if signedIn();
 
       allow create: if signedIn()
-                    && request.resource.data.followerId == request.auth.uid;
+        && request.resource.data.followerId == request.auth.uid;
+
+      allow update: if false;
 
       allow delete: if signedIn()
-                    && resource.data.followerId == request.auth.uid;
+        && resource.data.followerId == request.auth.uid;
     }
 
     // BLOCKED USERS
     match /blockedUsers/{blockId} {
+
       allow read: if signedIn()
-                  && resource.data.blockerId == request.auth.uid;
+        && resource.data.blockerId == request.auth.uid;
 
       allow create: if signedIn()
-                    && request.resource.data.blockerId == request.auth.uid;
+        && request.resource.data.blockerId == request.auth.uid;
+
+      allow update: if false;
 
       allow delete: if signedIn()
-                    && resource.data.blockerId == request.auth.uid;
+        && resource.data.blockerId == request.auth.uid;
     }
 
     // CREATOR EARNINGS
     match /creatorEarnings/{earningId} {
-      allow read: if signedIn()
-                  && (
-                    resource.data.creatorId == request.auth.uid
-                    || isAdmin()
-                  );
 
-      allow write: if isAdmin();
+      allow read: if signedIn()
+        && (
+          resource.data.creatorId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create, update, delete: if isAdmin();
     }
 
     // PAYOUT REQUESTS
     match /payoutRequests/{payoutId} {
+
       allow create: if signedIn()
-                    && request.resource.data.creatorId == request.auth.uid
-                    && request.resource.data.status == 'pending';
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.status == 'pending';
 
       allow read: if signedIn()
-                  && (
-                    resource.data.creatorId == request.auth.uid
-                    || isAdmin()
-                  );
+        && (
+          resource.data.creatorId == request.auth.uid
+          || isAdmin()
+        );
 
       allow update, delete: if isAdmin();
     }
 
     // PLATFORM REVENUE
     match /platformRevenue/{revenueId} {
+
       allow read: if isAdmin();
+
+      // Only trusted backend can write revenue records.
       allow write: if false;
     }
 
