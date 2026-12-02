@@ -1,11 +1,15 @@
 
 package com.mamun.ayna;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.SurfaceView;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -14,28 +18,25 @@ import io.agora.rtc2.ChannelMediaOptions;
 import io.agora.rtc2.Constants;
 import io.agora.rtc2.IRtcEngineEventHandler;
 import io.agora.rtc2.RtcEngine;
+import io.agora.rtc2.RtcStats;
 import io.agora.rtc2.video.VideoCanvas;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FieldValue;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class LiveVideoActivity extends Activity {
 
-    // Agora project configuration
-    // Production-এ Token Server ব্যবহার করতে হবে।
     private static final String AGORA_APP_ID = "YOUR_AGORA_APP_ID";
-
-    private static final String CHANNEL_NAME = "ayna_live";
-
-    // Testing-এর জন্যও production live চালাবে না।
-    // Server-generated temporary token এখানে ব্যবহার করতে হবে।
     private static final String AGORA_TOKEN = null;
 
-    private RtcEngine rtcEngine;
+    private static final int PERMISSION_REQUEST_CODE = 101;
 
+    private RtcEngine rtcEngine;
     private FirebaseFirestore db;
     private FirebaseAuth auth;
 
@@ -44,43 +45,76 @@ public class LiveVideoActivity extends Activity {
     private Button joinButton;
     private Button leaveButton;
 
+    private FrameLayout localContainer;
+    private FrameLayout remoteContainer;
+
     private boolean joined = false;
     private boolean isBroadcaster = false;
+    private boolean pendingStart = false;
 
-    private String channelName = CHANNEL_NAME;
+    private String channelName = "";
 
     private final IRtcEngineEventHandler eventHandler =
             new IRtcEngineEventHandler() {
 
         @Override
         public void onJoinChannelSuccess(
-                String channel,
-                int uid,
-                int elapsed) {
+                String channel, int uid, int elapsed) {
 
             runOnUiThread(() -> {
                 joined = true;
+
                 statusText.setText(
                         isBroadcaster
                         ? "আপনি Live করছেন"
                         : "আপনি Live দেখছেন"
                 );
+
+                startButton.setEnabled(false);
+                joinButton.setEnabled(false);
+                leaveButton.setEnabled(true);
+
+                if (isBroadcaster) {
+                    db.collection("liveStreams")
+                            .document(channelName)
+                            .update("status", "LIVE");
+                }
             });
         }
 
         @Override
         public void onUserJoined(int uid, int elapsed) {
-            runOnUiThread(() ->
-                    statusText.setText("Live Viewer যুক্ত হয়েছে"));
+
+            runOnUiThread(() -> {
+                if (!isBroadcaster && rtcEngine != null) {
+
+                    remoteContainer.removeAllViews();
+
+                    SurfaceView remoteView =
+                            new SurfaceView(LiveVideoActivity.this);
+
+                    remoteContainer.addView(remoteView);
+
+                    rtcEngine.setupRemoteVideo(
+                            new VideoCanvas(
+                                    remoteView,
+                                    Constants.RENDER_MODE_HIDDEN,
+                                    uid
+                            )
+                    );
+
+                    statusText.setText("Live ভিডিও চলছে");
+                }
+            });
         }
 
         @Override
-        public void onUserOffline(
-                int uid,
-                int reason) {
+        public void onUserOffline(int uid, int reason) {
 
-            runOnUiThread(() ->
-                    statusText.setText("একজন Viewer চলে গেছেন"));
+            runOnUiThread(() -> {
+                remoteContainer.removeAllViews();
+                statusText.setText("Live সম্প্রচারক চলে গেছেন");
+            });
         }
 
         @Override
@@ -90,12 +124,12 @@ public class LiveVideoActivity extends Activity {
         }
 
         @Override
-        public void onLeaveChannel(
-                RtcStats stats) {
-
+        public void onLeaveChannel(RtcStats stats) {
             runOnUiThread(() -> {
                 joined = false;
                 statusText.setText("Live বন্ধ হয়েছে");
+                remoteContainer.removeAllViews();
+                localContainer.removeAllViews();
             });
         }
     };
@@ -116,12 +150,12 @@ public class LiveVideoActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
-        layout.setPadding(25, 25, 25, 25);
+        layout.setPadding(15, 15, 15, 15);
         layout.setBackgroundColor(Color.rgb(20, 20, 20));
 
         TextView title = new TextView(this);
         title.setText("AYNA LIVE VIDEO");
-        title.setTextSize(25);
+        title.setTextSize(24);
         title.setTextColor(Color.WHITE);
         title.setGravity(Gravity.CENTER);
 
@@ -130,22 +164,34 @@ public class LiveVideoActivity extends Activity {
         statusText.setTextSize(17);
         statusText.setTextColor(Color.WHITE);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(10, 25, 10, 25);
+        statusText.setPadding(10, 15, 10, 15);
+
+        localContainer = new FrameLayout(this);
+        localContainer.setBackgroundColor(Color.BLACK);
+
+        remoteContainer = new FrameLayout(this);
+        remoteContainer.setBackgroundColor(Color.DKGRAY);
+
+        LinearLayout.LayoutParams videoParams =
+                new LinearLayout.LayoutParams(
+                        -1, 0, 1
+                );
+
+        layout.addView(title);
+        layout.addView(statusText);
+        layout.addView(localContainer, videoParams);
+        layout.addView(remoteContainer, videoParams);
 
         startButton = createButton("Start Live");
         joinButton = createButton("Join Live");
         leaveButton = createButton("Leave Live");
 
-        layout.addView(title);
-        layout.addView(statusText);
         layout.addView(startButton);
         layout.addView(joinButton);
         layout.addView(leaveButton);
 
         startButton.setOnClickListener(v -> startLive());
-
         joinButton.setOnClickListener(v -> joinLive());
-
         leaveButton.setOnClickListener(v -> leaveLive());
 
         setContentView(layout);
@@ -159,10 +205,9 @@ public class LiveVideoActivity extends Activity {
         button.setText(text);
 
         LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(
-                        -1, -2);
+                new LinearLayout.LayoutParams(-1, -2);
 
-        params.setMargins(0, 12, 0, 12);
+        params.setMargins(0, 5, 0, 5);
         button.setLayoutParams(params);
 
         return button;
@@ -173,17 +218,13 @@ public class LiveVideoActivity extends Activity {
         if (AGORA_APP_ID.equals("YOUR_AGORA_APP_ID")
                 || AGORA_APP_ID.trim().isEmpty()) {
 
-            statusText.setText(
-                    "Agora App ID সেট করা হয়নি।"
-            );
-
+            statusText.setText("Agora App ID সেট করা হয়নি।");
             startButton.setEnabled(false);
             joinButton.setEnabled(false);
             return;
         }
 
         try {
-
             rtcEngine = RtcEngine.create(
                     getBaseContext(),
                     AGORA_APP_ID,
@@ -193,24 +234,41 @@ public class LiveVideoActivity extends Activity {
             rtcEngine.enableVideo();
             rtcEngine.enableAudio();
 
-            statusText.setText(
-                    "Agora প্রস্তুত। Live শুরু করুন।"
-            );
+            statusText.setText("Agora প্রস্তুত");
 
         } catch (Exception e) {
-
             statusText.setText(
-                    "Agora চালু করা যায়নি: "
-                    + e.getMessage()
+                    "Agora চালু করা যায়নি: " + e.getMessage()
             );
         }
     }
 
     private void startLive() {
 
-        if (!checkLogin()) return;
+        if (!checkLogin() || !checkAgora()) {
+            return;
+        }
 
-        if (!checkAgora()) return;
+        if (joined) return;
+
+        if (!hasCameraPermissions()) {
+            pendingStart = true;
+
+            requestPermissions(
+                    new String[]{
+                            Manifest.permission.CAMERA,
+                            Manifest.permission.RECORD_AUDIO
+                    },
+                    PERMISSION_REQUEST_CODE
+            );
+
+            return;
+        }
+
+        startLiveNow();
+    }
+
+    private void startLiveNow() {
 
         if (joined) return;
 
@@ -219,22 +277,95 @@ public class LiveVideoActivity extends Activity {
         channelName = "ayna_live_" +
                 auth.getCurrentUser().getUid();
 
-        startFirebaseLiveRecord();
+        localContainer.removeAllViews();
 
-        joinAgoraChannel(true);
+        SurfaceView localView = new SurfaceView(this);
+        localContainer.addView(localView);
+
+        rtcEngine.setupLocalVideo(
+                new VideoCanvas(
+                        localView,
+                        Constants.RENDER_MODE_HIDDEN,
+                        0
+                )
+        );
+
+        rtcEngine.startPreview();
+
+        startFirebaseLiveRecord();
+    }
+
+    private void startFirebaseLiveRecord() {
+
+        String uid = auth.getCurrentUser().getUid();
+
+        Map<String, Object> liveData = new HashMap<>();
+
+        liveData.put("hostId", uid);
+        liveData.put("channelName", channelName);
+        liveData.put("status", "STARTING");
+        liveData.put("createdAt", FieldValue.serverTimestamp());
+
+        db.collection("liveStreams")
+                .document(channelName)
+                .set(liveData)
+                .addOnSuccessListener(unused ->
+                        joinAgoraChannel(true))
+                .addOnFailureListener(e -> {
+                    statusText.setText(
+                            "Live তথ্য সংরক্ষণ ব্যর্থ"
+                    );
+                    rtcEngine.stopPreview();
+                    localContainer.removeAllViews();
+                });
     }
 
     private void joinLive() {
 
-        if (!checkLogin()) return;
-
-        if (!checkAgora()) return;
+        if (!checkLogin() || !checkAgora()) {
+            return;
+        }
 
         if (joined) return;
 
         isBroadcaster = false;
 
-        joinAgoraChannel(false);
+        statusText.setText("চালু Live খোঁজা হচ্ছে...");
+
+        db.collection("liveStreams")
+                .whereEqualTo("status", "LIVE")
+                .limit(1)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (snapshot.isEmpty()) {
+                        statusText.setText(
+                                "এই মুহূর্তে কোনো Live চালু নেই"
+                        );
+                        return;
+                    }
+
+                    DocumentSnapshot live =
+                            snapshot.getDocuments().get(0);
+
+                    channelName =
+                            live.getString("channelName");
+
+                    if (channelName == null
+                            || channelName.trim().isEmpty()) {
+
+                        statusText.setText(
+                                "Live Channel পাওয়া যায়নি"
+                        );
+                        return;
+                    }
+
+                    joinAgoraChannel(false);
+                })
+                .addOnFailureListener(e ->
+                        statusText.setText(
+                                "Live খুঁজে পাওয়া যায়নি"
+                        ));
     }
 
     private void joinAgoraChannel(boolean broadcaster) {
@@ -275,46 +406,67 @@ public class LiveVideoActivity extends Activity {
         }
     }
 
-    private void startFirebaseLiveRecord() {
+    private boolean hasCameraPermissions() {
 
-        String uid = auth.getCurrentUser().getUid();
+        return checkSelfPermission(Manifest.permission.CAMERA)
+                        == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(
+                        Manifest.permission.RECORD_AUDIO)
+                        == PackageManager.PERMISSION_GRANTED;
+    }
 
-        Map<String, Object> liveData =
-                new HashMap<>();
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            String[] permissions,
+            int[] grantResults) {
 
-        liveData.put("hostId", uid);
-        liveData.put("channelName", channelName);
-        liveData.put("status", "STARTING");
-        liveData.put("createdAt",
-                com.google.firebase.firestore.FieldValue
-                        .serverTimestamp());
+        super.onRequestPermissionsResult(
+                requestCode, permissions, grantResults
+        );
 
-        db.collection("liveStreams")
-                .document(channelName)
-                .set(liveData)
-                .addOnFailureListener(e ->
-                        Toast.makeText(
-                                this,
-                                "Live তথ্য সংরক্ষণ ব্যর্থ",
-                                Toast.LENGTH_SHORT
-                        ).show());
+        if (requestCode == PERMISSION_REQUEST_CODE) {
+
+            pendingStart = false;
+
+            if (grantResults.length >= 2
+                    && grantResults[0]
+                    == PackageManager.PERMISSION_GRANTED
+                    && grantResults[1]
+                    == PackageManager.PERMISSION_GRANTED) {
+
+                startLiveNow();
+
+            } else {
+                statusText.setText(
+                        "Live করতে Camera ও Microphone অনুমতি দিন"
+                );
+            }
+        }
     }
 
     private void leaveLive() {
 
-        if (rtcEngine != null && joined) {
-            rtcEngine.leaveChannel();
+        if (rtcEngine != null) {
+
+            if (isBroadcaster) {
+                rtcEngine.stopPreview();
+            }
+
+            if (joined) {
+                rtcEngine.leaveChannel();
+            }
         }
 
-        if (isBroadcaster && auth.getCurrentUser() != null) {
+        if (isBroadcaster
+                && auth.getCurrentUser() != null
+                && !channelName.isEmpty()) {
 
             db.collection("liveStreams")
                     .document(channelName)
                     .update(
                             "status", "ENDED",
-                            "endedAt",
-                            com.google.firebase.firestore.FieldValue
-                                    .serverTimestamp()
+                            "endedAt", FieldValue.serverTimestamp()
                     );
         }
 
@@ -323,6 +475,9 @@ public class LiveVideoActivity extends Activity {
         startButton.setEnabled(true);
         joinButton.setEnabled(true);
         leaveButton.setEnabled(false);
+
+        localContainer.removeAllViews();
+        remoteContainer.removeAllViews();
 
         statusText.setText("Live বন্ধ হয়েছে");
     }
@@ -340,9 +495,7 @@ public class LiveVideoActivity extends Activity {
     private boolean checkAgora() {
 
         if (rtcEngine == null) {
-            statusText.setText(
-                    "Agora SDK প্রস্তুত নয়"
-            );
+            statusText.setText("Agora SDK প্রস্তুত নয়");
             return false;
         }
 
@@ -352,11 +505,13 @@ public class LiveVideoActivity extends Activity {
     @Override
     protected void onDestroy() {
 
-        if (joined) {
-            leaveLive();
-        }
-
         if (rtcEngine != null) {
+
+            if (joined) {
+                rtcEngine.leaveChannel();
+            }
+
+            rtcEngine.stopPreview();
             RtcEngine.destroy();
             rtcEngine = null;
         }
