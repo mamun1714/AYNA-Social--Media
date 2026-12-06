@@ -24,7 +24,6 @@ import io.agora.rtc2.ChannelMediaOptions;
 import io.agora.rtc2.Constants;
 import io.agora.rtc2.IRtcEngineEventHandler;
 import io.agora.rtc2.RtcEngine;
-import io.agora.rtc2.RtcStats;
 import io.agora.rtc2.video.VideoCanvas;
 
 public class LiveVideoActivity extends Activity {
@@ -180,8 +179,7 @@ public class LiveVideoActivity extends Activity {
             });
         }
 
-        @Override
-        public void onLeaveChannel(RtcStats stats) {
+        public void onLeaveChannel(Object stats) {
 
             runOnUiThread(() -> {
 
