@@ -1,5 +1,5 @@
 package com.mamun.ayna;
-
+import io.agora.rtc2.RtcStats;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
@@ -178,8 +178,8 @@ public class LiveVideoActivity extends Activity {
                 }
             });
         }
-
-        public void onLeaveChannel(Object stats) {
+@Override
+public void onLeaveChannel(RtcStats stats) { stats) {
 
             runOnUiThread(() -> {
 
@@ -331,7 +331,7 @@ public class LiveVideoActivity extends Activity {
         }
 
         startLiveNow();
-    }
+    } 
 
     private void startLiveNow() {
 
