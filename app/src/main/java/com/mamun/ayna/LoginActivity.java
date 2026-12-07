@@ -4,10 +4,13 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.EditText;
 import android.widget.Button;
@@ -33,15 +36,38 @@ public class LoginActivity extends Activity {
     private FirebaseAuth auth;
     private FirebaseFirestore db;
 
-    private EditText nameField, emailField, passwordField;
+    private LinearLayout loginCard;
+    private LinearLayout signupCard;
+    private LinearLayout step1Layout;
+    private LinearLayout step2Layout;
+    private LinearLayout step3Layout;
+
+    private EditText nameField, dobField, countryField, emailField, passwordField;
     private EditText phoneField, otpField;
-    private Button loginButton, registerButton, forgotButton;
-    private Button sendOtpButton, verifyOtpButton;
+    private Spinner countrySpinner;
+
+    private Button loginButton, openSignupButton, forgotButton;
+    private Button nextStep1Button, nextStep2Button, backStepButton, backToLoginButton;
+    private Button registerButton, sendOtpButton, verifyOtpButton;
     private Button saveProfileButton;
-    private TextView statusText;
+    private TextView statusText, stepTitleText;
 
     private String verificationId;
     private PhoneAuthProvider.ForceResendingToken resendToken;
+    private int currentSignupStep = 1;
+
+    private final String[] countries = {
+        "Bangladesh",
+        "India",
+        "Pakistan",
+        "Nepal",
+        "United States",
+        "United Kingdom",
+        "Saudi Arabia",
+        "United Arab Emirates",
+        "Malaysia",
+        "Other"
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,30 +83,149 @@ public class LoginActivity extends Activity {
         }
     }
 
+    private GradientDrawable createBoxBackground(int fillColor, int strokeColor, float radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(fillColor);
+        drawable.setCornerRadius(radius);
+        drawable.setStroke(2, strokeColor);
+        return drawable;
+    }
+
+    private void styleInput(EditText editText) {
+        editText.setPadding(24, 22, 24, 22);
+        editText.setTextSize(15);
+        editText.setTextColor(Color.rgb(25, 25, 25));
+        editText.setHintTextColor(Color.rgb(120, 125, 130));
+        editText.setBackground(
+            createBoxBackground(
+                Color.rgb(245, 247, 250),
+                Color.rgb(208, 215, 222),
+                18f
+            )
+        );
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        params.setMargins(0, 0, 0, 16);
+        editText.setLayoutParams(params);
+    }
+
+    private void stylePrimaryButton(Button button, int bgColor) {
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(15);
+        button.setPadding(24, 22, 24, 22);
+        button.setBackground(createBoxBackground(bgColor, bgColor, 18f));
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        params.setMargins(0, 0, 0, 14);
+        button.setLayoutParams(params);
+    }
+
+    private void styleSecondaryButton(Button button) {
+        button.setTextColor(Color.rgb(23, 105, 170));
+        button.setTextSize(14);
+        button.setPadding(20, 18, 20, 18);
+        button.setBackground(
+            createBoxBackground(
+                Color.rgb(238, 245, 252),
+                Color.rgb(23, 105, 170),
+                18f
+            )
+        );
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        params.setMargins(0, 0, 0, 14);
+        button.setLayoutParams(params);
+    }
+
     private void createScreen() {
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
-        scrollView.setBackgroundColor(Color.WHITE);
+        scrollView.setBackgroundColor(Color.rgb(236, 241, 247));
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER);
-        page.setPadding(32, 32, 32, 32);
-        page.setBackgroundColor(Color.WHITE);
+        page.setPadding(28, 36, 28, 36);
 
         TextView title = new TextView(this);
         title.setText("আয়না");
-        title.setTextSize(34);
+        title.setTextSize(36);
         title.setTextColor(Color.rgb(23, 105, 170));
         title.setGravity(Gravity.CENTER);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("AYNA Social Media");
-        subtitle.setTextSize(18);
+        subtitle.setTextSize(17);
+        subtitle.setTextColor(Color.rgb(80, 90, 100));
         subtitle.setGravity(Gravity.CENTER);
+
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        subtitleParams.setMargins(0, 4, 0, 20);
+        subtitle.setLayoutParams(subtitleParams);
+
+        statusText = new TextView(this);
+        statusText.setTextSize(14);
+        statusText.setTextColor(Color.rgb(23, 105, 170));
+        statusText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        statusParams.setMargins(0, 0, 0, 12);
+        statusText.setLayoutParams(statusParams);
 
         nameField = new EditText(this);
         nameField.setHint("Your Full Name");
+        styleInput(nameField);
+
+        dobField = new EditText(this);
+        dobField.setHint("Date of Birth (DD/MM/YYYY)");
+        dobField.setInputType(
+            InputType.TYPE_CLASS_DATETIME |
+            InputType.TYPE_DATETIME_VARIATION_DATE
+        );
+        styleInput(dobField);
+
+        countrySpinner = new Spinner(this);
+        ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(
+            this,
+            android.R.layout.simple_spinner_item,
+            countries
+        );
+        countryAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+        countrySpinner.setAdapter(countryAdapter);
+        countrySpinner.setBackground(
+            createBoxBackground(
+                Color.rgb(245, 247, 250),
+                Color.rgb(208, 215, 222),
+                18f
+            )
+        );
+        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        spinnerParams.setMargins(0, 0, 0, 14);
+        countrySpinner.setLayoutParams(spinnerParams);
+
+        countryField = new EditText(this);
+        countryField.setHint("Country or Region (e.g. Bangladesh)");
+        countryField.setText("Bangladesh");
+        styleInput(countryField);
 
         emailField = new EditText(this);
         emailField.setHint("Email Address");
@@ -88,6 +233,7 @@ public class LoginActivity extends Activity {
             InputType.TYPE_CLASS_TEXT |
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         );
+        styleInput(emailField);
 
         passwordField = new EditText(this);
         passwordField.setHint("Password");
@@ -95,66 +241,273 @@ public class LoginActivity extends Activity {
             InputType.TYPE_CLASS_TEXT |
             InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
-
-        loginButton = new Button(this);
-        loginButton.setText("Login with Email");
-
-        registerButton = new Button(this);
-        registerButton.setText("Create New Account");
-
-        forgotButton = new Button(this);
-        forgotButton.setText("Forgot Password?");
+        styleInput(passwordField);
 
         phoneField = new EditText(this);
         phoneField.setHint("Phone Number (e.g. +88017xxxxxxxx)");
-        phoneField.setInputType(
-            InputType.TYPE_CLASS_PHONE
-        );
-
-        sendOtpButton = new Button(this);
-        sendOtpButton.setText("Send OTP");
+        phoneField.setInputType(InputType.TYPE_CLASS_PHONE);
+        styleInput(phoneField);
 
         otpField = new EditText(this);
         otpField.setHint("Enter 6-digit OTP");
-        otpField.setInputType(
-            InputType.TYPE_CLASS_NUMBER
+        otpField.setInputType(InputType.TYPE_CLASS_NUMBER);
+        styleInput(otpField);
+
+        // Login Card
+        loginCard = new LinearLayout(this);
+        loginCard.setOrientation(LinearLayout.VERTICAL);
+        loginCard.setPadding(24, 24, 24, 24);
+        loginCard.setBackground(
+            createBoxBackground(Color.WHITE, Color.rgb(220, 226, 232), 24f)
         );
+
+        loginButton = new Button(this);
+        loginButton.setText("Login with Email");
+        stylePrimaryButton(loginButton, Color.rgb(23, 105, 170));
+
+        openSignupButton = new Button(this);
+        openSignupButton.setText("Create New Account");
+        stylePrimaryButton(openSignupButton, Color.rgb(34, 139, 87));
+
+        forgotButton = new Button(this);
+        forgotButton.setText("Forgot Password?");
+        styleSecondaryButton(forgotButton);
+
+        loginButton.setOnClickListener(v -> loginUser());
+        openSignupButton.setOnClickListener(v -> showSignupStep(1));
+        forgotButton.setOnClickListener(v -> resetPassword());
+
+        // Step-by-Step Signup Card
+        signupCard = new LinearLayout(this);
+        signupCard.setOrientation(LinearLayout.VERTICAL);
+        signupCard.setPadding(24, 24, 24, 24);
+        signupCard.setBackground(
+            createBoxBackground(Color.WHITE, Color.rgb(220, 226, 232), 24f)
+        );
+        signupCard.setVisibility(View.GONE);
+
+        stepTitleText = new TextView(this);
+        stepTitleText.setText("ধাপ ১/৩: আপনার নাম লিখুন");
+        stepTitleText.setTextSize(17);
+        stepTitleText.setTextColor(Color.rgb(23, 105, 170));
+        stepTitleText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams stepTitleParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        stepTitleParams.setMargins(0, 0, 0, 16);
+        stepTitleText.setLayoutParams(stepTitleParams);
+
+        step1Layout = new LinearLayout(this);
+        step1Layout.setOrientation(LinearLayout.VERTICAL);
+
+        nextStep1Button = new Button(this);
+        nextStep1Button.setText("Next (জন্ম তারিখ ও দেশ)");
+        stylePrimaryButton(nextStep1Button, Color.rgb(23, 105, 170));
+        nextStep1Button.setOnClickListener(v -> validateAndGoStep2());
+
+        step2Layout = new LinearLayout(this);
+        step2Layout.setOrientation(LinearLayout.VERTICAL);
+
+        nextStep2Button = new Button(this);
+        nextStep2Button.setText("Next (ফোন বা ইমেইল)");
+        stylePrimaryButton(nextStep2Button, Color.rgb(23, 105, 170));
+        nextStep2Button.setOnClickListener(v -> validateAndGoStep3());
+
+        step3Layout = new LinearLayout(this);
+        step3Layout.setOrientation(LinearLayout.VERTICAL);
+
+        sendOtpButton = new Button(this);
+        sendOtpButton.setText("Send OTP");
+        stylePrimaryButton(sendOtpButton, Color.rgb(23, 105, 170));
+        sendOtpButton.setOnClickListener(v -> sendOtp());
 
         verifyOtpButton = new Button(this);
         verifyOtpButton.setText("Verify OTP & Continue");
+        stylePrimaryButton(verifyOtpButton, Color.rgb(34, 139, 87));
+        verifyOtpButton.setOnClickListener(v -> verifyOtp());
+
+        registerButton = new Button(this);
+        registerButton.setText("Create Account with Email");
+        styleSecondaryButton(registerButton);
+        registerButton.setOnClickListener(v -> registerUser());
+
+        backStepButton = new Button(this);
+        backStepButton.setText("Previous Step");
+        styleSecondaryButton(backStepButton);
+        backStepButton.setOnClickListener(v -> goPreviousSignupStep());
+
+        backToLoginButton = new Button(this);
+        backToLoginButton.setText("Back to Login");
+        styleSecondaryButton(backToLoginButton);
+        backToLoginButton.setOnClickListener(v -> showLoginMode());
 
         saveProfileButton = new Button(this);
         saveProfileButton.setText("Complete Profile");
         saveProfileButton.setVisibility(View.GONE);
-
-        statusText = new TextView(this);
-        statusText.setTextSize(14);
-        statusText.setGravity(Gravity.CENTER);
-
-        loginButton.setOnClickListener(v -> loginUser());
-        registerButton.setOnClickListener(v -> registerUser());
-        forgotButton.setOnClickListener(v -> resetPassword());
-        sendOtpButton.setOnClickListener(v -> sendOtp());
-        verifyOtpButton.setOnClickListener(v -> verifyOtp());
+        stylePrimaryButton(saveProfileButton, Color.rgb(34, 139, 87));
         saveProfileButton.setOnClickListener(v -> saveProfile());
 
         page.addView(title);
         page.addView(subtitle);
         page.addView(statusText);
-        page.addView(nameField);
-        page.addView(emailField);
-        page.addView(passwordField);
-        page.addView(loginButton);
-        page.addView(registerButton);
-        page.addView(forgotButton);
-        page.addView(phoneField);
-        page.addView(sendOtpButton);
-        page.addView(otpField);
-        page.addView(verifyOtpButton);
+
+        signupCard.addView(stepTitleText);
+        signupCard.addView(step1Layout);
+        signupCard.addView(step2Layout);
+        signupCard.addView(step3Layout);
+        signupCard.addView(backStepButton);
+        signupCard.addView(backToLoginButton);
+
+        page.addView(loginCard);
+        page.addView(signupCard);
         page.addView(saveProfileButton);
 
         scrollView.addView(page);
         setContentView(scrollView);
+
+        showLoginMode();
+    }
+
+    private void showLoginMode() {
+        currentSignupStep = 1;
+        loginCard.setVisibility(View.VISIBLE);
+        signupCard.setVisibility(View.GONE);
+        saveProfileButton.setVisibility(View.GONE);
+
+        detachFromParent(emailField);
+        detachFromParent(passwordField);
+        detachFromParent(phoneField);
+        detachFromParent(otpField);
+        detachFromParent(sendOtpButton);
+        detachFromParent(verifyOtpButton);
+
+        loginCard.removeAllViews();
+        loginCard.addView(phoneField);
+        loginCard.addView(sendOtpButton);
+        loginCard.addView(otpField);
+        loginCard.addView(verifyOtpButton);
+        loginCard.addView(emailField);
+        loginCard.addView(passwordField);
+        loginCard.addView(loginButton);
+        loginCard.addView(openSignupButton);
+        loginCard.addView(forgotButton);
+    }
+
+    private void showSignupStep(int step) {
+        currentSignupStep = step;
+        loginCard.setVisibility(View.GONE);
+        signupCard.setVisibility(View.VISIBLE);
+        saveProfileButton.setVisibility(View.GONE);
+
+        detachFromParent(nameField);
+        detachFromParent(dobField);
+        detachFromParent(countryField);
+        detachFromParent(emailField);
+        detachFromParent(passwordField);
+        detachFromParent(phoneField);
+        detachFromParent(otpField);
+        detachFromParent(sendOtpButton);
+        detachFromParent(verifyOtpButton);
+        detachFromParent(registerButton);
+
+        step1Layout.removeAllViews();
+        step2Layout.removeAllViews();
+        step3Layout.removeAllViews();
+
+        if (step == 1) {
+            stepTitleText.setText("ধাপ ১/৩: আপনার নাম লিখুন");
+            step1Layout.addView(nameField);
+            step1Layout.addView(nextStep1Button);
+            step1Layout.setVisibility(View.VISIBLE);
+            step2Layout.setVisibility(View.GONE);
+            step3Layout.setVisibility(View.GONE);
+        } else if (step == 2) {
+            stepTitleText.setText("ধাপ ২/৩: জন্ম তারিখ ও দেশ/অঞ্চল");
+            TextView dobLabel = new TextView(this);
+            dobLabel.setText("জন্ম তারিখ");
+            dobLabel.setTextSize(13);
+            dobLabel.setTextColor(Color.rgb(70, 80, 90));
+
+            TextView countryLabel = new TextView(this);
+            countryLabel.setText("দেশ বা অঞ্চল");
+            countryLabel.setTextSize(13);
+            countryLabel.setTextColor(Color.rgb(70, 80, 90));
+
+            step2Layout.addView(dobLabel);
+            step2Layout.addView(dobField);
+            step2Layout.addView(countryLabel);
+            step2Layout.addView(countrySpinner);
+            step2Layout.addView(countryField);
+            step2Layout.addView(nextStep2Button);
+            step1Layout.setVisibility(View.GONE);
+            step2Layout.setVisibility(View.VISIBLE);
+            step3Layout.setVisibility(View.GONE);
+        } else {
+            stepTitleText.setText("ধাপ ৩/৩: ফোন নম্বর বা ইমেইল দিয়ে অ্যাকাউন্ট");
+            step3Layout.addView(phoneField);
+            step3Layout.addView(sendOtpButton);
+            step3Layout.addView(otpField);
+            step3Layout.addView(verifyOtpButton);
+            step3Layout.addView(emailField);
+            step3Layout.addView(passwordField);
+            step3Layout.addView(registerButton);
+            step1Layout.setVisibility(View.GONE);
+            step2Layout.setVisibility(View.GONE);
+            step3Layout.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void detachFromParent(View view) {
+        if (view != null && view.getParent() instanceof LinearLayout) {
+            ((LinearLayout) view.getParent()).removeView(view);
+        }
+    }
+
+    private void validateAndGoStep2() {
+        String name = nameField.getText().toString().trim();
+        if (name.isEmpty()) {
+            nameField.setError("Full name required");
+            return;
+        }
+        showSignupStep(2);
+    }
+
+    private void validateAndGoStep3() {
+        String dob = dobField.getText().toString().trim();
+        String selectedCountry = getSelectedCountry();
+
+        if (dob.isEmpty()) {
+            dobField.setError("Date of birth required");
+            return;
+        }
+        if (selectedCountry.isEmpty()) {
+            countryField.setError("Country or region required");
+            return;
+        }
+        showSignupStep(3);
+    }
+
+    private void goPreviousSignupStep() {
+        if (currentSignupStep > 1) {
+            showSignupStep(currentSignupStep - 1);
+        } else {
+            showLoginMode();
+        }
+    }
+
+    private String getSelectedCountry() {
+        String customCountry = countryField.getText().toString().trim();
+        if (!customCountry.isEmpty() && !"Bangladesh".equalsIgnoreCase(customCountry)) {
+            return customCountry;
+        }
+        if (countrySpinner != null && countrySpinner.getSelectedItem() != null) {
+            String spinnerVal = countrySpinner.getSelectedItem().toString().trim();
+            if (!"Other".equalsIgnoreCase(spinnerVal)) {
+                return spinnerVal;
+            }
+        }
+        return customCountry;
     }
 
     private String normalizePhone(String rawPhone) {
@@ -285,11 +638,26 @@ public class LoginActivity extends Activity {
 
     private void registerUser() {
         String name = nameField.getText().toString().trim();
+        String dob = dobField.getText().toString().trim();
+        String country = getSelectedCountry();
         String email = emailField.getText().toString().trim();
         String password = passwordField.getText().toString();
 
         if (name.isEmpty()) {
+            showSignupStep(1);
             nameField.setError("Full name required");
+            return;
+        }
+
+        if (dob.isEmpty()) {
+            showSignupStep(2);
+            dobField.setError("Date of birth required");
+            return;
+        }
+
+        if (country.isEmpty()) {
+            showSignupStep(2);
+            countryField.setError("Country or region required");
             return;
         }
 
@@ -371,6 +739,25 @@ public class LoginActivity extends Activity {
             "Complete your profile to continue"
         );
 
+        loginCard.setVisibility(View.GONE);
+        signupCard.setVisibility(View.VISIBLE);
+        step1Layout.setVisibility(View.VISIBLE);
+        step2Layout.setVisibility(View.VISIBLE);
+        step3Layout.setVisibility(View.GONE);
+        backStepButton.setVisibility(View.GONE);
+        backToLoginButton.setVisibility(View.GONE);
+
+        detachFromParent(nameField);
+        detachFromParent(dobField);
+        detachFromParent(countryField);
+
+        step1Layout.removeAllViews();
+        step1Layout.addView(nameField);
+        step1Layout.addView(dobField);
+        step1Layout.addView(countrySpinner);
+        step1Layout.addView(countryField);
+        step1Layout.addView(saveProfileButton);
+
         if (currentUser.getEmail() != null && !currentUser.getEmail().isEmpty()) {
             emailField.setText(currentUser.getEmail());
         }
@@ -400,6 +787,8 @@ public class LoginActivity extends Activity {
         }
 
         String name = nameField.getText().toString().trim();
+        String dob = dobField.getText().toString().trim();
+        String country = getSelectedCountry();
 
         if (name.isEmpty()) {
             nameField.setError("Full name required");
@@ -419,6 +808,8 @@ public class LoginActivity extends Activity {
         Map<String, Object> user = new HashMap<>();
         user.put("uid", currentUser.getUid());
         user.put("name", name);
+        user.put("dateOfBirth", dob);
+        user.put("country", country);
         user.put("email", resolvedEmail);
         user.put("phone", resolvedPhone);
         user.put("createdAt", FieldValue.serverTimestamp());
