@@ -178,9 +178,8 @@ public class LiveVideoActivity extends Activity {
                 }
             });
         }
-@Override
-public void onLeaveChannel(RtcStats stats) { stats) {
-
+@Override 
+public void onLeaveChannel(RtcStats stats) {
             runOnUiThread(() -> {
 
                 joined = false;
