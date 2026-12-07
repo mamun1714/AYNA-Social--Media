@@ -1,5 +1,6 @@
 package com.mamun.ayna;
-import io.agora.rtc2.RtcStats;
+@Override
+public void onLeaveChannel(RtcStats stats) {
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
