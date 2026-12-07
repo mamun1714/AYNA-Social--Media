@@ -1,6 +1,5 @@
 package com.mamun.ayna;
-import android.Manifest;
-public void onLeaveChannel(RtcStats stats) {
+
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
@@ -179,8 +178,9 @@ public class LiveVideoActivity extends Activity {
                 }
             });
         }
-@Override 
-public void onLeaveChannel(RtcStats stats) {
+
+        @Override
+        public void onLeaveChannel(RtcStats stats) {
             runOnUiThread(() -> {
 
                 joined = false;
@@ -331,7 +331,7 @@ public void onLeaveChannel(RtcStats stats) {
         }
 
         startLiveNow();
-    } 
+    }
 
     private void startLiveNow() {
 
