@@ -41,10 +41,11 @@ public class LoginActivity extends Activity {
     private LinearLayout step1Layout;
     private LinearLayout step2Layout;
     private LinearLayout step3Layout;
+    private LinearLayout phoneRowLayout;
 
     private EditText nameField, dobField, countryField, emailField, passwordField;
     private EditText phoneField, otpField;
-    private Spinner countrySpinner;
+    private Spinner countrySpinner, phoneCodeSpinner;
 
     private Button loginButton, openSignupButton, forgotButton;
     private Button nextStep1Button, nextStep2Button, backStepButton, backToLoginButton;
@@ -67,6 +68,18 @@ public class LoginActivity extends Activity {
         "United Arab Emirates",
         "Malaysia",
         "Other"
+    };
+
+    private final String[] phoneDialCodes = {
+        "+880",
+        "+91",
+        "+92",
+        "+977",
+        "+1",
+        "+44",
+        "+966",
+        "+971",
+        "+60"
     };
 
     @Override
@@ -243,10 +256,54 @@ public class LoginActivity extends Activity {
         );
         styleInput(passwordField);
 
+        // Phone Row: Left Country Code Spinner (+880) + Right Phone Input
+        phoneRowLayout = new LinearLayout(this);
+        phoneRowLayout.setOrientation(LinearLayout.HORIZONTAL);
+        phoneRowLayout.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        rowParams.setMargins(0, 0, 0, 16);
+        phoneRowLayout.setLayoutParams(rowParams);
+
+        phoneCodeSpinner = new Spinner(this);
+        ArrayAdapter<String> codeAdapter = new ArrayAdapter<>(
+            this,
+            android.R.layout.simple_spinner_item,
+            phoneDialCodes
+        );
+        codeAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+        phoneCodeSpinner.setAdapter(codeAdapter);
+        phoneCodeSpinner.setSelection(0); // Default +880
+        phoneCodeSpinner.setBackground(
+            createBoxBackground(
+                Color.rgb(245, 247, 250),
+                Color.rgb(208, 215, 222),
+                18f
+            )
+        );
+        phoneCodeSpinner.setPadding(16, 20, 12, 20);
+        LinearLayout.LayoutParams codeSpinnerParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        codeSpinnerParams.setMargins(0, 0, 10, 0);
+        phoneCodeSpinner.setLayoutParams(codeSpinnerParams);
+
         phoneField = new EditText(this);
-        phoneField.setHint("Phone Number (e.g. +88017xxxxxxxx)");
+        phoneField.setHint("17xxxxxxxx (or 017xxxxxxxx)");
         phoneField.setInputType(InputType.TYPE_CLASS_PHONE);
         styleInput(phoneField);
+        LinearLayout.LayoutParams phoneInputParams = new LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            1f
+        );
+        phoneInputParams.setMargins(0, 0, 0, 0);
+        phoneField.setLayoutParams(phoneInputParams);
 
         otpField = new EditText(this);
         otpField.setHint("Enter 6-digit OTP");
@@ -369,6 +426,19 @@ public class LoginActivity extends Activity {
         showLoginMode();
     }
 
+    private void rebuildPhoneRow(boolean enabled) {
+        detachFromParent(phoneCodeSpinner);
+        detachFromParent(phoneField);
+        detachFromParent(phoneRowLayout);
+
+        phoneRowLayout.removeAllViews();
+        phoneCodeSpinner.setEnabled(enabled);
+        phoneField.setEnabled(enabled);
+
+        phoneRowLayout.addView(phoneCodeSpinner);
+        phoneRowLayout.addView(phoneField);
+    }
+
     private void showLoginMode() {
         currentSignupStep = 1;
         loginCard.setVisibility(View.VISIBLE);
@@ -377,13 +447,15 @@ public class LoginActivity extends Activity {
 
         detachFromParent(emailField);
         detachFromParent(passwordField);
-        detachFromParent(phoneField);
+        detachFromParent(phoneRowLayout);
         detachFromParent(otpField);
         detachFromParent(sendOtpButton);
         detachFromParent(verifyOtpButton);
 
+        rebuildPhoneRow(true);
+
         loginCard.removeAllViews();
-        loginCard.addView(phoneField);
+        loginCard.addView(phoneRowLayout);
         loginCard.addView(sendOtpButton);
         loginCard.addView(otpField);
         loginCard.addView(verifyOtpButton);
@@ -405,7 +477,7 @@ public class LoginActivity extends Activity {
         detachFromParent(countryField);
         detachFromParent(emailField);
         detachFromParent(passwordField);
-        detachFromParent(phoneField);
+        detachFromParent(phoneRowLayout);
         detachFromParent(otpField);
         detachFromParent(sendOtpButton);
         detachFromParent(verifyOtpButton);
@@ -445,7 +517,8 @@ public class LoginActivity extends Activity {
             step3Layout.setVisibility(View.GONE);
         } else {
             stepTitleText.setText("ধাপ ৩/৩: ফোন নম্বর বা ইমেইল দিয়ে অ্যাকাউন্ট");
-            step3Layout.addView(phoneField);
+            rebuildPhoneRow(true);
+            step3Layout.addView(phoneRowLayout);
             step3Layout.addView(sendOtpButton);
             step3Layout.addView(otpField);
             step3Layout.addView(verifyOtpButton);
@@ -510,23 +583,38 @@ public class LoginActivity extends Activity {
         return customCountry;
     }
 
-    private String normalizePhone(String rawPhone) {
-        String cleaned = rawPhone.trim();
-        if (!cleaned.startsWith("+")) {
-            if (cleaned.startsWith("01") && cleaned.length() == 11) {
-                cleaned = "+88" + cleaned;
-            } else if (cleaned.startsWith("8801") && cleaned.length() == 13) {
-                cleaned = "+" + cleaned;
-            }
+    private String getSelectedDialCode() {
+        if (phoneCodeSpinner != null && phoneCodeSpinner.getSelectedItem() != null) {
+            return phoneCodeSpinner.getSelectedItem().toString().trim();
         }
-        return cleaned;
+        return "+880";
+    }
+
+    private String normalizePhone(String rawPhone) {
+        String cleaned = rawPhone.trim().replaceAll("[\\s\\-()]", "");
+        if (cleaned.isEmpty()) {
+            return "";
+        }
+        if (cleaned.startsWith("+")) {
+            return cleaned;
+        }
+        String dialCode = getSelectedDialCode();
+        String dialDigits = dialCode.replace("+", "");
+
+        if (cleaned.startsWith(dialDigits)) {
+            return "+" + cleaned;
+        }
+        if ("+880".equals(dialCode) && cleaned.startsWith("0")) {
+            cleaned = cleaned.substring(1);
+        }
+        return dialCode + cleaned;
     }
 
     private void sendOtp() {
         String phone = normalizePhone(phoneField.getText().toString());
 
         if (phone.length() < 10 || !phone.startsWith("+")) {
-            phoneField.setError("Enter valid phone with country code (e.g. +88017...)");
+            phoneField.setError("Enter valid phone number");
             return;
         }
 
@@ -750,12 +838,14 @@ public class LoginActivity extends Activity {
         detachFromParent(nameField);
         detachFromParent(dobField);
         detachFromParent(countryField);
+        rebuildPhoneRow(false);
 
         step1Layout.removeAllViews();
         step1Layout.addView(nameField);
         step1Layout.addView(dobField);
         step1Layout.addView(countrySpinner);
         step1Layout.addView(countryField);
+        step1Layout.addView(phoneRowLayout);
         step1Layout.addView(saveProfileButton);
 
         if (currentUser.getEmail() != null && !currentUser.getEmail().isEmpty()) {
@@ -767,7 +857,6 @@ public class LoginActivity extends Activity {
         if (currentUser.getPhoneNumber() != null && !currentUser.getPhoneNumber().isEmpty()) {
             phoneField.setText(currentUser.getPhoneNumber());
         }
-        phoneField.setEnabled(false);
         otpField.setVisibility(View.GONE);
         sendOtpButton.setVisibility(View.GONE);
         verifyOtpButton.setVisibility(View.GONE);
