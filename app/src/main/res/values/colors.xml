@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AYNA Brand Colors -->
+    <color name="ayna_primary">#1769AA</color>
+    <color name="ayna_primary_dark">#0D47A1</color>
+    <color name="ayna_accent">#0288D1</color>
+    <color name="ayna_background">#F5F7FB</color>
+    <color name="ayna_surface">#FFFFFF</color>
+    <color name="ayna_text_primary">#263238</color>
+    <color name="ayna_text_secondary">#546E7A</color>
+    <color name="ayna_divider">#E0E0E0</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>
