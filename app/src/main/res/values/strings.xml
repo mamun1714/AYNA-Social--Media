@@ -244,5 +244,13 @@
     <item>+212 (Western Sahara)</item>
     <item>+967 (Yemen)</item>
     <item>+260 (Zambia)</item>
-    <item>+263 (Zimbabwe)</item>
-</string-array</resources>>
+    <item>+263 (Zimbabwe)</item></string-array>
+</resources>
+```[span_3](start_span)[span_3](end_span)
+
+### এখনই যা করবেন
+* GitHub-এ `app/src/main/res/values/strings.xml` এডিট করে **২৪৮ নম্বর লাইনে** থাকা বাড়তি `>` মুছে `</string-array>` এবং তার নিচে `</resources>` রাখুন[span_4](start_span)[span_4](end_span)।
+* পরিবর্তন Commit করুন এবং **Actions** ট্যাবে গিয়ে বিল্ডটি আবার রান করুন।
+
+এটি ঠিক করে রান দিলে `strings.xml:248:15` এররটি চলে যাওয়ার কথা। রান দেওয়ার পর বিল্ড কোন ধাপে যায় বা নতুন কিছু দেখালে তা জানাবেন কি?
+
