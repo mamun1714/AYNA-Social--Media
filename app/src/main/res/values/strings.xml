@@ -1,4 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
 
+    <string name="app_name">আয়না</string>
 <string-array name="ayna_country_codes">
     <item>+93 (Afghanistan)</item>
     <item>+355 (Albania)</item>
@@ -242,4 +245,4 @@
     <item>+967 (Yemen)</item>
     <item>+260 (Zambia)</item>
     <item>+263 (Zimbabwe)</item>
-</string-array>
+</string-array</resources>>
