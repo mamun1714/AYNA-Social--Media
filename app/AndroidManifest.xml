@@ -1,7 +1,8 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet -->
+    <!-- Internet Permission -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Live Video Permissions -->
@@ -41,6 +42,11 @@
 
         <activity
             android:name=".LiveVideoActivity"
+            android:exported="false" />
+
+        <!-- AYNA Payment Activity -->
+        <activity
+            android:name=".payments.PaymentActivity"
             android:exported="false" />
 
     </application>
