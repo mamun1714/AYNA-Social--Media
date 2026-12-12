@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -474,6 +475,7 @@ public class LoginActivity extends Activity {
 
         detachFromParent(nameField);
         detachFromParent(dobField);
+        detachFromParent(countrySpinner);
         detachFromParent(countryField);
         detachFromParent(emailField);
         detachFromParent(passwordField);
@@ -532,8 +534,8 @@ public class LoginActivity extends Activity {
     }
 
     private void detachFromParent(View view) {
-        if (view != null && view.getParent() instanceof LinearLayout) {
-            ((LinearLayout) view.getParent()).removeView(view);
+        if (view != null && view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
         }
     }
 
@@ -830,14 +832,16 @@ public class LoginActivity extends Activity {
         loginCard.setVisibility(View.GONE);
         signupCard.setVisibility(View.VISIBLE);
         step1Layout.setVisibility(View.VISIBLE);
-        step2Layout.setVisibility(View.VISIBLE);
+        step2Layout.setVisibility(View.GONE);
         step3Layout.setVisibility(View.GONE);
         backStepButton.setVisibility(View.GONE);
         backToLoginButton.setVisibility(View.GONE);
 
         detachFromParent(nameField);
         detachFromParent(dobField);
+        detachFromParent(countrySpinner);
         detachFromParent(countryField);
+        detachFromParent(saveProfileButton);
         rebuildPhoneRow(false);
 
         step1Layout.removeAllViews();
@@ -881,6 +885,16 @@ public class LoginActivity extends Activity {
 
         if (name.isEmpty()) {
             nameField.setError("Full name required");
+            return;
+        }
+
+        if (dob.isEmpty()) {
+            dobField.setError("Date of birth required");
+            return;
+        }
+
+        if (country.isEmpty()) {
+            countryField.setError("Country or region required");
             return;
         }
 
