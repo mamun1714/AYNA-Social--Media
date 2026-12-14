@@ -1,10 +1,9 @@
-
 package com.mamun.ayna;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
@@ -17,24 +16,17 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.firestore.Query;
 
-import java.util.ArrayList;
+import java.util.List;
 
 public class InboxActivity extends Activity {
 
-    private FirebaseAuth auth;
     private FirebaseFirestore db;
+    private FirebaseAuth auth;
 
-    private String uid;
-
-    private LinearLayout root;
+    private String currentUserId;
     private LinearLayout chatList;
-
     private ListenerRegistration inboxListener;
-
-    private final ArrayList<String> userIds = new ArrayList<>();
-    private final ArrayList<String> userNames = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,189 +36,153 @@ public class InboxActivity extends Activity {
         db = FirebaseFirestore.getInstance();
 
         if (auth.getCurrentUser() == null) {
+            Toast.makeText(this, "আগে লগইন করুন", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
 
-        uid = auth.getCurrentUser().getUid();
+        currentUserId = auth.getCurrentUser().getUid();
 
-        buildScreen();
-        listenInbox();
+        createScreen();
+        listenForChats();
     }
 
-    private void buildScreen() {
-
-        root = new LinearLayout(this);
+    private void createScreen() {
+        LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(245, 247, 251));
+        root.setBackgroundColor(Color.WHITE);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(12, 12, 12, 12);
+        header.setBackgroundColor(Color.rgb(25, 118, 210));
+
+        Button backButton = new Button(this);
+        backButton.setText("←");
+        header.addView(backButton);
+        backButton.setOnClickListener(v -> finish());
 
         TextView title = new TextView(this);
-        title.setText("AYNA Inbox");
-        title.setTextSize(24);
-        title.setTextColor(Color.rgb(23, 105, 170));
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(12, 18, 12, 18);
+        title.setText("ইনবক্স");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setPadding(15, 0, 0, 0);
+        header.addView(title);
 
-        root.addView(title);
+        root.addView(header);
 
-        Button newChat = new Button(this);
-        newChat.setText("নতুন Message");
-        newChat.setAllCaps(false);
-
-        newChat.setOnClickListener(v -> searchUsers());
-
-        root.addView(newChat);
-
-        ScrollView scroll = new ScrollView(this);
-
+        ScrollView scrollView = new ScrollView(this);
         chatList = new LinearLayout(this);
         chatList.setOrientation(LinearLayout.VERTICAL);
-        chatList.setPadding(10, 10, 10, 10);
+        chatList.setPadding(12, 12, 12, 12);
+        scrollView.addView(chatList);
 
-        scroll.addView(chatList);
-
-        root.addView(
-                scroll,
-                new LinearLayout.LayoutParams(
-                        -1, 0, 1
-                )
-        );
-
-        Button back = new Button(this);
-        back.setText("ফিরে যান");
-        back.setAllCaps(false);
-
-        back.setOnClickListener(v -> finish());
-
-        root.addView(back);
-
+        root.addView(scrollView);
         setContentView(root);
     }
 
-    private void listenInbox() {
-
-        if (inboxListener != null) {
-            inboxListener.remove();
-        }
-
+    private void listenForChats() {
         inboxListener = db.collection("chats")
-                .whereArrayContains("participants", uid)
+                .whereArrayContains("participants", currentUserId)
                 .addSnapshotListener((snapshot, error) -> {
-
                     if (error != null) {
-                        toast("Inbox লোড হয়নি");
+                        Toast.makeText(
+                                this,
+                                "ইনবক্স লোড হয়নি: " + error.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
                         return;
                     }
 
-                    if (snapshot == null) return;
+                    if (snapshot == null) {
+                        return;
+                    }
 
                     chatList.removeAllViews();
 
                     if (snapshot.isEmpty()) {
-                        TextView empty = new TextView(this);
-                        empty.setText("এখনো কোনো Chat নেই");
-                        empty.setTextSize(16);
-                        empty.setPadding(15, 25, 15, 25);
-                        chatList.addView(empty);
+                        TextView emptyView = new TextView(this);
+                        emptyView.setText("কোনো চ্যাট পাওয়া যায়নি");
+                        emptyView.setTextSize(16);
+                        emptyView.setTextColor(Color.GRAY);
+                        emptyView.setPadding(12, 24, 12, 12);
+                        chatList.addView(emptyView);
                         return;
                     }
 
-                    for (DocumentSnapshot doc : snapshot) {
-
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
                         String chatId = doc.getId();
+                        String lastMessage = doc.getString("lastMessage");
 
-                        ArrayList<String> participants =
-                                (ArrayList<String>) doc.get("participants");
-
-                        if (participants == null) continue;
-
-                        String otherUser = null;
-
-                        for (String participant : participants) {
-                            if (!participant.equals(uid)) {
-                                otherUser = participant;
-                                break;
+                        String otherUser = "";
+                        Object rawParticipants = doc.get("participants");
+                        if (rawParticipants instanceof List<?>) {
+                            for (Object item : (List<?>) rawParticipants) {
+                                if (item != null && !currentUserId.equals(String.valueOf(item))) {
+                                    otherUser = String.valueOf(item);
+                                    break;
+                                }
                             }
                         }
 
-                        if (otherUser == null) continue;
+                        String name = doc.getString("receiverName");
+                        if (name == null || name.trim().isEmpty()) {
+                            name = "AYNA User";
+                        }
 
-                        String lastMessage = doc.getString("lastMessage");
+                        LinearLayout item = new LinearLayout(this);
+                        item.setOrientation(LinearLayout.VERTICAL);
+                        item.setPadding(14, 12, 14, 12);
+                        item.setBackgroundColor(Color.rgb(248, 249, 250));
 
-                        addChatItem(
-                                chatId,
-                                otherUser,
-                                lastMessage
+                        LinearLayout.LayoutParams itemParams =
+                                new LinearLayout.LayoutParams(
+                                        LinearLayout.LayoutParams.MATCH_PARENT,
+                                        LinearLayout.LayoutParams.WRAP_CONTENT
+                                );
+                        itemParams.setMargins(0, 0, 0, 10);
+                        item.setLayoutParams(itemParams);
+
+                        TextView nameView = new TextView(this);
+                        nameView.setText(name);
+                        nameView.setTextSize(17);
+                        nameView.setTypeface(null, Typeface.BOLD);
+                        nameView.setTextColor(Color.BLACK);
+                        item.addView(nameView);
+
+                        TextView message = new TextView(this);
+                        message.setText(
+                                (lastMessage == null || lastMessage.trim().isEmpty())
+                                        ? "চ্যাট শুরু করুন"
+                                        : lastMessage
                         );
-                    }
-                });
-    }
+                        message.setTextSize(14);
+                        message.setTextColor(Color.DKGRAY);
+                        message.setPadding(0, 4, 0, 0);
+                        item.addView(message);
 
-    private void addChatItem(
-            String chatId,
-            String otherUser,
-            String lastMessage
-    ) {
+                        final String finalChatId = chatId;
+                        final String finalOtherUser = otherUser;
+                        final String finalName = name;
 
-        db.collection("users")
-                .document(otherUser)
-                .get()
-                .addOnSuccessListener(user -> {
+                        item.setOnClickListener(v -> {
 
-                    String name = user.getString("name");
-
-                    if (name == null || name.trim().isEmpty()) {
-                        name = "AYNA User";
-                    }
-
-                    LinearLayout item = new LinearLayout(this);
-                    item.setOrientation(LinearLayout.VERTICAL);
-                    item.setPadding(15, 12, 15, 12);
-                    item.setBackgroundColor(Color.WHITE);
-
-                    LinearLayout.LayoutParams params =
-                            new LinearLayout.LayoutParams(
-                                    -1, -2
+                            Intent intent = new Intent(
+                                    InboxActivity.this,
+                                    ChatActivity.class
                             );
 
-                    params.setMargins(0, 5, 0, 8);
+                            intent.putExtra("chatId", finalChatId);
+                            intent.putExtra("receiverId", finalOtherUser);
+                            intent.putExtra("receiverName", finalName);
 
-                    item.setLayoutParams(params);
+                            startActivity(intent);
+                        });
 
-                    TextView userName = new TextView(this);
-                    userName.setText(name);
-                    userName.setTextSize(17);
-                    userName.setTextColor(Color.rgb(23, 105, 170));
-
-                    item.addView(userName);
-
-                    TextView message = new TextView(this);
-                    message.setText(
-                            lastMessage == null
-                                    ? "নতুন Conversation"
-                                    : lastMessage
-                    );
-
-                    message.setTextSize(14);
-                    message.setTextColor(Color.DKGRAY);
-
-                    item.addView(message);
-
-                    item.setOnClickListener(v -> {
-
-                        Intent intent = new Intent(
-                                InboxActivity.this,
-                                ChatActivity.class
-                        );
-
-                        intent.putExtra("chatId", chatId);
-                        intent.putExtra("receiverId", otherUser);
-                        intent.putExtra("receiverName", name);
-
-                        startActivity(intent);
-                    });
-
-                    chatList.addView(item);
+                        chatList.addView(item);
+                    }
                 });
     }
 
@@ -238,172 +194,60 @@ public class InboxActivity extends Activity {
         db.collection("users")
                 .limit(50)
                 .get()
-                .addOnSuccessListener(snapshot -> {
-
-                    userIds.clear();
-                    userNames.clear();
-
-                    ArrayList<String> labels = new ArrayList<>();
-
-                    for (DocumentSnapshot doc : snapshot) {
-
-                        String id = doc.getId();
-
-                        if (id.equals(uid)) continue;
-
-                        String name = doc.getString("name");
-
-                        if (name == null || name.trim().isEmpty()) {
-                            name = "AYNA User";
+                .addOnSuccessListener(queryDocumentSnapshots -> {
+                    for (DocumentSnapshot userDoc : queryDocumentSnapshots.getDocuments()) {
+                        String userId = userDoc.getId();
+                        if (userId.equals(currentUserId)) {
+                            continue;
                         }
 
-                        userIds.add(id);
-                        userNames.add(name);
-
-                        labels.add(name);
-                    }
-
-                    if (labels.isEmpty()) {
-                        toast("অন্য কোনো ব্যবহারকারী পাওয়া যায়নি");
-                        return;
-                    }
-
-                    new AlertDialog.Builder(this)
-                            .setTitle("নতুন Chat শুরু করুন")
-                            .setItems(
-                                    labels.toArray(new String[0]),
-                                    (dialog, position) -> {
-
-                                        String receiverId =
-                                                userIds.get(position);
-
-                                        String receiverName =
-                                                userNames.get(position);
-
-                                        openOrCreateChat(
-                                                receiverId,
-                                                receiverName
-                                        );
-                                    }
-                            )
-                            .setNegativeButton("বন্ধ", null)
-                            .show();
-                })
-                .addOnFailureListener(e ->
-                        toast("ব্যবহারকারী লোড হয়নি")
-                );
-    }
-
-    private void openOrCreateChat(
-            String receiverId,
-            String receiverName
-    ) {
-
-        db.collection("chats")
-                .whereArrayContains("participants", uid)
-                .get()
-                .addOnSuccessListener(snapshot -> {
-
-                    String existingChatId = null;
-
-                    for (DocumentSnapshot doc : snapshot) {
-
-                        ArrayList<String> participants =
-                                (ArrayList<String>) doc.get("participants");
-
-                        if (participants != null
-                                && participants.contains(receiverId)
-                                && participants.size() == 2) {
-
-                            existingChatId = doc.getId();
-                            break;
+                        String userName = userDoc.getString("name");
+                        if (userName == null || userName.trim().isEmpty()) {
+                            userName = "AYNA User";
                         }
-                    }
 
-                    if (existingChatId != null) {
+                        final String targetUserId = userId;
+                        final String targetUserName = userName;
+                        final String generatedChatId =
+                                (currentUserId.compareTo(targetUserId) < 0)
+                                        ? currentUserId + "_" + targetUserId
+                                        : targetUserId + "_" + currentUserId;
 
-                        openChat(
-                                existingChatId,
-                                receiverId,
-                                receiverName
-                        );
+                        TextView userRow = new TextView(this);
+                        userRow.setText(targetUserName);
+                        userRow.setTextSize(16);
+                        userRow.setTextColor(Color.BLACK);
+                        userRow.setPadding(12, 12, 12, 12);
 
-                    } else {
+                        userRow.setOnClickListener(v -> {
+                            Intent intent = new Intent(
+                                    InboxActivity.this,
+                                    ChatActivity.class
+                            );
+                            intent.putExtra("chatId", generatedChatId);
+                            intent.putExtra("receiverId", targetUserId);
+                            intent.putExtra("receiverName", targetUserName);
+                            startActivity(intent);
+                        });
 
-                        createChat(receiverId, receiverName);
+                        chatList.addView(userRow);
                     }
                 })
                 .addOnFailureListener(e ->
-                        toast("Chat খোলা যায়নি")
+                        Toast.makeText(
+                                this,
+                                "ব্যবহারকারী লোড হয়নি: " + e.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show()
                 );
-    }
-
-    private void createChat(
-            String receiverId,
-            String receiverName
-    ) {
-
-        java.util.HashMap<String, Object> data =
-                new java.util.HashMap<>();
-
-        ArrayList<String> participants = new ArrayList<>();
-        participants.add(uid);
-        participants.add(receiverId);
-
-        data.put("participants", participants);
-        data.put("lastMessage", "");
-        data.put("createdAt",
-                com.google.firebase.firestore.FieldValue.serverTimestamp());
-        data.put("updatedAt",
-                com.google.firebase.firestore.FieldValue.serverTimestamp());
-
-        db.collection("chats")
-                .add(data)
-                .addOnSuccessListener(ref ->
-                        openChat(
-                                ref.getId(),
-                                receiverId,
-                                receiverName
-                        )
-                )
-                .addOnFailureListener(e ->
-                        toast("নতুন Chat তৈরি হয়নি")
-                );
-    }
-
-    private void openChat(
-            String chatId,
-            String receiverId,
-            String receiverName
-    ) {
-
-        Intent intent = new Intent(
-                InboxActivity.this,
-                ChatActivity.class
-        );
-
-        intent.putExtra("chatId", chatId);
-        intent.putExtra("receiverId", receiverId);
-        intent.putExtra("receiverName", receiverName);
-
-        startActivity(intent);
-    }
-
-    private void toast(String message) {
-        Toast.makeText(
-                this,
-                message,
-                Toast.LENGTH_SHORT
-        ).show();
     }
 
     @Override
     protected void onDestroy() {
-
         if (inboxListener != null) {
             inboxListener.remove();
+            inboxListener = null;
         }
-
         super.onDestroy();
     }
 }
