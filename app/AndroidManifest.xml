@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -16,7 +17,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- 1. Login -->
+        <!-- Login -->
         <activity
             android:name=".LoginActivity"
             android:exported="true">
@@ -26,54 +27,84 @@
             </intent-filter>
         </activity>
 
-        <!-- 2. Main -->
+        <!-- Main -->
         <activity
             android:name=".MainActivity"
             android:exported="false" />
 
-        <!-- 3. Home -->
+        <!-- Home -->
         <activity
             android:name=".HomeActivity"
             android:exported="false" />
 
-        <!-- 4. Create Post -->
+        <!-- Create Post -->
         <activity
             android:name=".CreatePostActivity"
             android:exported="false" />
 
-        <!-- 5. Live Video -->
+        <!-- Live Video -->
         <activity
             android:name=".LiveVideoActivity"
             android:exported="false" />
 
-        <!-- 6. Payment -->
+        <!-- Payment -->
         <activity
             android:name=".payments.PaymentActivity"
             android:exported="false" />
 
-        <!-- 7. Inbox -->
+        <!-- Inbox -->
         <activity
             android:name=".InboxActivity"
             android:exported="false" />
 
-        <!-- 8. Chat -->
+        <!-- Chat -->
         <activity
             android:name=".ChatActivity"
             android:exported="false" />
 
-        <!-- 9. Notification -->
+        <!-- Notification -->
         <activity
             android:name=".NotificationActivity"
             android:exported="false" />
 
-        <!-- 10. Friend -->
+        <!-- Friend -->
         <activity
             android:name=".FriendActivity"
             android:exported="false" />
 
-        <!-- 11. Profile -->
+        <!-- Profile -->
         <activity
             android:name=".ProfileActivity"
+            android:exported="false" />
+
+        <!-- bKash Payment -->
+        <activity
+            android:name=".bkash.BkashPaymentActivity"
+            android:exported="false" />
+
+        <!-- Nagad Payment -->
+        <activity
+            android:name=".nagad.NagadPaymentActivity"
+            android:exported="false" />
+
+        <!-- Bank Payment -->
+        <activity
+            android:name=".bank.BankPaymentActivity"
+            android:exported="false" />
+
+        <!-- Owner Payout -->
+        <activity
+            android:name=".payout.OwnerPayoutActivity"
+            android:exported="false" />
+
+        <!-- Owner Earnings -->
+        <activity
+            android:name=".earnings.OwnerEarningsActivity"
+            android:exported="false" />
+
+        <!-- Transaction History -->
+        <activity
+            android:name=".transactions.TransactionHistoryActivity"
             android:exported="false" />
 
     </application>
