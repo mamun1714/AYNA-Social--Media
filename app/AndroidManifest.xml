@@ -1,11 +1,10 @@
-
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Internet Permission -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Live Video Permissions -->
+    <!-- Camera and Audio Permissions -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -17,36 +16,64 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <activity
-            android:name=".CreatePostActivity"
-            android:exported="false" />
-
+        <!-- 1. Login -->
         <activity
             android:name=".LoginActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
         </activity>
 
+        <!-- 2. Main -->
         <activity
             android:name=".MainActivity"
             android:exported="false" />
 
+        <!-- 3. Home -->
         <activity
             android:name=".HomeActivity"
             android:exported="false" />
 
+        <!-- 4. Create Post -->
+        <activity
+            android:name=".CreatePostActivity"
+            android:exported="false" />
+
+        <!-- 5. Live Video -->
         <activity
             android:name=".LiveVideoActivity"
             android:exported="false" />
 
-        <!-- AYNA Payment Activity -->
+        <!-- 6. Payment -->
         <activity
             android:name=".payments.PaymentActivity"
+            android:exported="false" />
+
+        <!-- 7. Inbox -->
+        <activity
+            android:name=".InboxActivity"
+            android:exported="false" />
+
+        <!-- 8. Chat -->
+        <activity
+            android:name=".ChatActivity"
+            android:exported="false" />
+
+        <!-- 9. Notification -->
+        <activity
+            android:name=".NotificationActivity"
+            android:exported="false" />
+
+        <!-- 10. Friend -->
+        <activity
+            android:name=".FriendActivity"
+            android:exported="false" />
+
+        <!-- 11. Profile -->
+        <activity
+            android:name=".ProfileActivity"
             android:exported="false" />
 
     </application>
