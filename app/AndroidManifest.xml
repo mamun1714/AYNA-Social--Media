@@ -2,32 +2,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet Permission -->
+    <!-- Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- Camera and Audio Permissions -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ayna_logo"
-        android:roundIcon="@drawable/ayna_logo"
-        android:label="@string/app_name"
-        android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:label="AYNA"
+        android:supportsRtl="true">
 
         <!-- Login -->
         <activity
             android:name=".LoginActivity"
             android:exported="true">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
         </activity>
 
-        <!-- Main -->
+        <!-- Main Activity -->
         <activity
             android:name=".MainActivity"
             android:exported="false" />
@@ -47,7 +44,7 @@
             android:name=".LiveVideoActivity"
             android:exported="false" />
 
-        <!-- Payment -->
+        <!-- Payment Main -->
         <activity
             android:name=".payments.PaymentActivity"
             android:exported="false" />
@@ -67,7 +64,7 @@
             android:name=".NotificationActivity"
             android:exported="false" />
 
-        <!-- Friend -->
+        <!-- Friends -->
         <activity
             android:name=".FriendActivity"
             android:exported="false" />
@@ -95,6 +92,11 @@
         <!-- Owner Payout -->
         <activity
             android:name=".payout.OwnerPayoutActivity"
+            android:exported="false" />
+
+        <!-- Owner Payout Approval -->
+        <activity
+            android:name=".payout.OwnerPayoutApprovalActivity"
             android:exported="false" />
 
         <!-- Owner Earnings -->
