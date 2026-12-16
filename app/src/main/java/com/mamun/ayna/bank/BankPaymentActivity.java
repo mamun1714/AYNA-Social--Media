@@ -3,8 +3,9 @@ package com.mamun.ayna.bank;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.widget.*;
 import android.graphics.Color;
+import android.view.View;
+import android.widget.*;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -15,12 +16,21 @@ import java.util.Map;
 
 public class BankPaymentActivity extends Activity {
 
-    private EditText bankInput, holderInput;
-    private EditText accountInput, amountInput;
+    private Spinner bankSpinner;
+    private EditText otherBankInput;
+    private EditText holderInput, accountInput, amountInput;
     private Button submitButton;
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
+
+    private String[] banks = {
+        "National Bank",
+        "Islami Bank Bangladesh",
+        "Sonali Bank",
+        "Dutch-Bangla Bank",
+        "Other Bank"
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,13 +45,56 @@ public class BankPaymentActivity extends Activity {
         layout.setBackgroundColor(Color.WHITE);
 
         TextView title = new TextView(this);
-        title.setText("AYNA Owner - Bank Payout");
+        title.setText("AYNA Bank Payment");
         title.setTextSize(22);
         layout.addView(title);
 
-        bankInput = new EditText(this);
-        bankInput.setHint("Bank Name");
-        layout.addView(bankInput);
+        TextView bankLabel = new TextView(this);
+        bankLabel.setText("Select Bank");
+        bankLabel.setTextSize(16);
+        layout.addView(bankLabel);
+
+        bankSpinner = new Spinner(this);
+
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+            this,
+            android.R.layout.simple_spinner_item,
+            banks
+        );
+
+        adapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+
+        bankSpinner.setAdapter(adapter);
+        layout.addView(bankSpinner);
+
+        otherBankInput = new EditText(this);
+        otherBankInput.setHint("Other Bank Name");
+        otherBankInput.setVisibility(View.GONE);
+        layout.addView(otherBankInput);
+
+        bankSpinner.setOnItemSelectedListener(
+            new AdapterView.OnItemSelectedListener() {
+                @Override
+                public void onItemSelected(
+                    AdapterView<?> parent,
+                    View view,
+                    int position,
+                    long id
+                ) {
+                    if (position == 4) {
+                        otherBankInput.setVisibility(View.VISIBLE);
+                    } else {
+                        otherBankInput.setVisibility(View.GONE);
+                    }
+                }
+
+                @Override
+                public void onNothingSelected(AdapterView<?> parent) {
+                }
+            }
+        );
 
         holderInput = new EditText(this);
         holderInput.setHint("Account Holder Name");
@@ -66,25 +119,35 @@ public class BankPaymentActivity extends Activity {
     }
 
     private void submitRequest() {
+
         if (auth.getCurrentUser() == null) {
             Toast.makeText(this, "Login required",
-                    Toast.LENGTH_LONG).show();
+                Toast.LENGTH_LONG).show();
             return;
         }
 
-        String bank = bankInput.getText().toString().trim();
+        String bank;
+
+        if (bankSpinner.getSelectedItemPosition() == 4) {
+            bank = otherBankInput.getText().toString().trim();
+        } else {
+            bank = bankSpinner.getSelectedItem().toString();
+        }
+
         String holder = holderInput.getText().toString().trim();
         String account = accountInput.getText().toString().trim();
         String amountText = amountInput.getText().toString().trim();
 
         if (bank.isEmpty() || holder.isEmpty()
-                || account.isEmpty() || amountText.isEmpty()) {
+            || account.isEmpty() || amountText.isEmpty()) {
+
             Toast.makeText(this, "সব তথ্য পূরণ করুন",
-                    Toast.LENGTH_LONG).show();
+                Toast.LENGTH_LONG).show();
             return;
         }
 
         double amount;
+
         try {
             amount = Double.parseDouble(amountText);
         } catch (Exception e) {
@@ -98,6 +161,7 @@ public class BankPaymentActivity extends Activity {
         }
 
         Map<String, Object> request = new HashMap<>();
+
         request.put("creatorId", auth.getCurrentUser().getUid());
         request.put("method", "BANK");
         request.put("bankName", bank);
@@ -111,19 +175,22 @@ public class BankPaymentActivity extends Activity {
         submitButton.setEnabled(false);
 
         db.collection("payoutRequests")
-                .add(request)
-                .addOnSuccessListener(ref -> {
-                    submitButton.setEnabled(true);
-                    Toast.makeText(this,
-                            "Bank payout request জমা হয়েছে",
-                            Toast.LENGTH_LONG).show();
-                    amountInput.setText("");
-                })
-                .addOnFailureListener(e -> {
-                    submitButton.setEnabled(true);
-                    Toast.makeText(this,
-                            "ব্যর্থ: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show();
-                });
+            .add(request)
+            .addOnSuccessListener(ref -> {
+                submitButton.setEnabled(true);
+
+                Toast.makeText(this,
+                    "Bank payout request জমা হয়েছে",
+                    Toast.LENGTH_LONG).show();
+
+                amountInput.setText("");
+            })
+            .addOnFailureListener(e -> {
+                submitButton.setEnabled(true);
+
+                Toast.makeText(this,
+                    "ব্যর্থ: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+            });
     }
 }
