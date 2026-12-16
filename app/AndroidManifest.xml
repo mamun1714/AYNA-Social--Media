@@ -10,7 +10,9 @@
     <application
         android:allowBackup="true"
         android:label="AYNA"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:icon="@drawable/ayna_logo"
+        android:roundIcon="@drawable/ayna_logo">
 
         <!-- Login -->
         <activity
