@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">আয়না</string>
+<string name="app_name">AYNA</string>
     <string-array name="ayna_country_codes">
         <item>+880 (Bangladesh)</item>
         <item>+91 (India)</item>
