@@ -50,17 +50,21 @@ service cloud.firestore {
 
       // FRIEND REQUESTS: stored under the receiver's user document.
       match /friendRequests/{senderUid} {
-        allow read: if owner(uid) || admin();
-        allow create: if owner(uid)
+        allow read: if signedIn()
+          && (owner(uid) || senderUid == request.auth.uid);
+        // Sender writes only their own UID-keyed request into recipient's inbox.
+        allow create: if signedIn()
+          && senderUid == request.auth.uid
           && senderUid != uid
-          && request.resource.data.fromUserId == senderUid
+          && request.resource.data.fromUserId == request.auth.uid
           && request.resource.data.fromName is string
           && request.resource.data.status == 'pending'
           && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly([
             'fromUserId', 'fromName', 'status', 'createdAt'
           ]);
-        allow delete: if owner(uid);
+        allow delete: if signedIn()
+          && (owner(uid) || senderUid == request.auth.uid);
         allow update: if false;
       }
 
