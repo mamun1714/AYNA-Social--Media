@@ -71,6 +71,12 @@ public class InboxActivity extends Activity {
         title.setPadding(15, 0, 0, 0);
         header.addView(title);
 
+        Button newChatButton = new Button(this);
+        newChatButton.setText("নতুন চ্যাট");
+        newChatButton.setAllCaps(false);
+        newChatButton.setOnClickListener(v -> searchUsers());
+        header.addView(newChatButton);
+
         root.addView(header);
 
         ScrollView scrollView = new ScrollView(this);
