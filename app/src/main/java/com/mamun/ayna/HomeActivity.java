@@ -212,12 +212,17 @@ public class HomeActivity extends Activity {
 
     private void publishPost(String body, String mediaUrl, String mediaType) {
         Map<String, Object> p = new HashMap<>();
+        // Keep the fields used by the current app and the published Firestore rules.
         p.put("userId", uid);
+        p.put("uid", uid);
         p.put("userName", currentName);
+        p.put("authorName", currentName);
         p.put("content", body);
+        p.put("text", body);
         p.put("mediaUrl", mediaUrl);
         p.put("mediaType", mediaType);
         p.put("timestamp", FieldValue.serverTimestamp());
+        p.put("createdAt", FieldValue.serverTimestamp());
         p.put("likesCount", 0);
         p.put("commentsCount", 0);
         p.put("status", "active");
@@ -399,7 +404,12 @@ public class HomeActivity extends Activity {
         db.runTransaction(t -> {
             DocumentSnapshot s = t.get(like);
             if (s.exists()) t.delete(like);
-            else t.set(like, Collections.singletonMap("createdAt", FieldValue.serverTimestamp()));
+            else {
+                Map<String, Object> likeData = new HashMap<>();
+                likeData.put("uid", uid);
+                likeData.put("createdAt", FieldValue.serverTimestamp());
+                t.set(like, likeData);
+            }
             return !s.exists();
         }).addOnSuccessListener(added -> {
             if (added && authorId != null && !authorId.equals(uid))
@@ -449,14 +459,14 @@ public class HomeActivity extends Activity {
         if (body.isEmpty() || !isSafeContent(body)) { toast("Comment গ্রহণযোগ্য নয়"); return; }
         Map<String, Object> c = new HashMap<>();
         c.put("userId", uid);
+        c.put("uid", uid);
         c.put("userName", currentName);
+        c.put("authorName", currentName);
         c.put("text", body);
         c.put("parentCommentId", parentId);
         c.put("createdAt", FieldValue.serverTimestamp());
         db.collection("posts").document(postId).collection("comments").add(c)
                 .addOnSuccessListener(r -> {
-                    if (parentId == null) db.collection("posts").document(postId)
-                            .update("commentsCount", FieldValue.increment(1));
                     toast(parentId == null ? "Comment যোগ হয়েছে" : "Reply যোগ হয়েছে");
                 }).addOnFailureListener(e -> toast("Comment পাঠানো যায়নি"));
     }
