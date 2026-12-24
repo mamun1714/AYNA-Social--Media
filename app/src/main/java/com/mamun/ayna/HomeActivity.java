@@ -98,7 +98,7 @@ public class HomeActivity extends Activity {
         nav.setPadding(3, 6, 3, 6);
         addButton(nav, "হোম", v -> { loadFeed(); loadStories(); });
         addButton(nav, "বন্ধু", v -> showFriends());
-        addButton(nav, "বার্তা", v -> openActivity("ChatActivity"));
+        addButton(nav, "বার্তা", v -> openActivity("InboxActivity"));
         addButton(nav, "নোটিফাই", v -> showNotifications());
         addButton(nav, "Creator", v -> openActivity("CreatorStudioActivity"));
         root.addView(nav);
