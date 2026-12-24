@@ -662,11 +662,23 @@ public class HomeActivity extends Activity {
     }
 
     private void blockUser(String targetId) {
-        db.collection("users").document(uid).collection("blockedUsers").document(targetId)
-                .set(Collections.singletonMap("createdAt", FieldValue.serverTimestamp()))
+        if (targetId == null || targetId.trim().isEmpty()
+                || targetId.equals(uid)) {
+            toast("এই ব্যবহারকারীকে Block করা যাবে না");
+            return;
+        }
+        Map<String, Object> blockData = new HashMap<>();
+        blockData.put("userId", targetId);
+        blockData.put("blockedAt", FieldValue.serverTimestamp());
+        db.collection("users").document(uid).collection("blockedUsers")
+                .document(targetId).set(blockData)
                 .addOnSuccessListener(x -> {
-                    blocked.add(targetId); loadFeed(); toast("ব্যবহারকারী Block হয়েছে");
-                }).addOnFailureListener(e -> toast("Block করা যায়নি"));
+                    blocked.add(targetId);
+                    loadFeed();
+                    loadStories();
+                    toast("ব্যবহারকারী Block হয়েছে");
+                }).addOnFailureListener(e ->
+                        toast("Block করা যায়নি: " + e.getMessage()));
     }
 
     private void loadBlockedUsers() {
