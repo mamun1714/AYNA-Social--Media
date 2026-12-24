@@ -226,7 +226,10 @@ public class HomeActivity extends Activity {
         p.put("likesCount", 0);
         p.put("commentsCount", 0);
         p.put("status", "active");
-        db.collection("posts").add(p).addOnSuccessListener(r -> {
+        // Create the document first so the postId field matches its Firestore document ID.
+        DocumentReference postRef = db.collection("posts").document();
+        p.put("postId", postRef.getId());
+        postRef.set(p).addOnSuccessListener(r -> {
             if (postInput != null) postInput.setText("");
             selectedPostUri = null;
             toast("পোস্ট প্রকাশ হয়েছে");
