@@ -207,7 +207,7 @@ public class InboxActivity extends Activity {
         TextView heading = new TextView(this);
         heading.setText("ব্যবহারকারীর তালিকা");
 
-        db.collection("users")
+        db.collection("publicProfiles")
                 .limit(50)
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
