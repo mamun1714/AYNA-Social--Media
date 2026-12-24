@@ -143,6 +143,17 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data)
             .affectedKeys()
             .hasNone(['userId', 'createdAt'])
+        )
+        // A signed-in commenter may increment the count by exactly one.
+        || (
+          signedIn()
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['commentsCount'])
+          && request.resource.data.commentsCount is int
+          && resource.data.commentsCount is int
+          && request.resource.data.commentsCount
+            == resource.data.commentsCount + 1
         );
 
       allow delete: if ownsDocument() || isAdmin();
