@@ -163,7 +163,10 @@ public class ProfileActivity extends Activity {
         String email = getValue(document, "email");
         String phone = getValue(document, "phone");
         String country = getValue(document, "country");
-        String dob = getValue(document, "dob");
+        String dob = getValue(document, "dateOfBirth");
+        if (dob.isEmpty()) {
+            dob = getValue(document, "dob");
+        }
 
         if (email.isEmpty() && currentUser.getEmail() != null) {
             email = currentUser.getEmail();
