@@ -102,7 +102,6 @@ public class AdminReviewManager {
 
         return db.collection("reports")
                 .whereEqualTo("status", "pending")
-                .whereEqualTo("targetType", targetType)
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .addSnapshotListener((snapshot, error) -> {
 
@@ -117,6 +116,14 @@ public class AdminReviewManager {
                     if (snapshot != null) {
                         for (DocumentSnapshot document :
                                 snapshot.getDocuments()) {
+
+                            boolean isPostReport =
+                                    document.getString("postId") != null;
+                            boolean matches = "post".equals(targetType)
+                                    ? isPostReport
+                                    : document.getString("targetUserId") != null;
+
+                            if (!matches) continue;
 
                             Map<String, Object> item =
                                     new HashMap<>(document.getData());
@@ -138,7 +145,7 @@ public class AdminReviewManager {
 
         updateReportStatus(
                 reportId,
-                "approved",
+                "reviewed",
                 adminNote,
                 callback
         );
@@ -152,7 +159,7 @@ public class AdminReviewManager {
 
         updateReportStatus(
                 reportId,
-                "rejected",
+                "dismissed",
                 adminNote,
                 callback
         );
@@ -172,23 +179,15 @@ public class AdminReviewManager {
             return;
         }
 
-        if (!"approved".equals(newStatus)
-                && !"rejected".equals(newStatus)) {
+        if (!"reviewed".equals(newStatus)
+                && !"dismissed".equals(newStatus)) {
             callback.onError("Invalid review status");
             return;
         }
 
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("status", newStatus);
-        updates.put("adminNote",
-                adminNote == null ? "" : adminNote.trim());
-        updates.put("reviewedBy", adminId);
-        updates.put("reviewedAt",
-                com.google.firebase.firestore.FieldValue.serverTimestamp());
-
         db.collection("reports")
                 .document(reportId)
-                .update(updates)
+                .update("status", newStatus)
                 .addOnSuccessListener(unused ->
                         callback.onSuccess())
                 .addOnFailureListener(e ->
