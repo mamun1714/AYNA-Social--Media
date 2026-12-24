@@ -701,7 +701,10 @@ public class HomeActivity extends Activity {
                     ArrayList<String> labels = new ArrayList<>();
                     for (DocumentSnapshot d : s) {
                         docs.add(d);
-                        labels.add("Post: " + d.getString("postId") + " | " + d.getString("reason"));
+                        String postId = d.getString("postId");
+                        String targetUserId = d.getString("targetUserId");
+                        labels.add((postId != null ? "Post: " + postId
+                                : "User: " + targetUserId) + " | " + d.getString("reason"));
                     }
                     new AlertDialog.Builder(this).setTitle("Admin Review")
                             .setItems(labels.toArray(new String[0]), (d, index) -> adminReportActions(docs.get(index)))
@@ -713,15 +716,26 @@ public class HomeActivity extends Activity {
         if (!isAdmin) return;
         String postId = report.getString("postId");
         String authorId = report.getString("authorId");
+        String targetUserId = report.getString("targetUserId");
         new AlertDialog.Builder(this).setTitle("Report Action")
-                .setItems(new String[]{"Reviewed", "Remove Post", "Suspend Author", "Dismiss"},
-                        (d, which) -> {
-                            if (which == 1 && postId != null)
-                                db.collection("posts").document(postId).update("status", "removed");
-                            if (which == 2 && authorId != null)
-                                db.collection("users").document(authorId).update("accountStatus", "suspended");
-                            report.getReference().update("status", which == 3 ? "dismissed" : "reviewed");
-                            toast("Admin action পাঠানো হয়েছে");
+                .setItems(new String[]{"Reviewed", "Remove Post", "Suspend User", "Dismiss"},
+                        (dialog, which) -> {
+                            if (which == 1 && postId != null) {
+                                db.collection("posts").document(postId)
+                                        .update("status", "removed");
+                            } else if (which == 2) {
+                                String userId = authorId != null ? authorId : targetUserId;
+                                if (userId != null) {
+                                    db.collection("users").document(userId)
+                                            .update("accountStatus", "suspended");
+                                }
+                            }
+                            report.getReference()
+                                    .update("status", which == 3 ? "dismissed" : "reviewed")
+                                    .addOnSuccessListener(unused ->
+                                            toast("Admin action সম্পন্ন হয়েছে"))
+                                    .addOnFailureListener(error ->
+                                            toast("Admin action ব্যর্থ: " + error.getMessage()));
                         }).show();
     }
 
