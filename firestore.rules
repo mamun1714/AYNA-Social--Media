@@ -462,6 +462,31 @@ service cloud.firestore {
       }
     }
 
+    // PUBLIC PROFILES: searchable fields only; private user documents remain private.
+    match /publicProfiles/{profileUid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == profileUid
+        && request.resource.data.uid == profileUid
+        && request.resource.data.name is string
+        && request.resource.data.nameLowercase is string
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'nameLowercase', 'username',
+          'usernameLowercase', 'photoUrl', 'bio', 'updatedAt'
+        ]);
+      allow update: if signedIn()
+        && request.auth.uid == profileUid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'name', 'nameLowercase', 'username',
+            'usernameLowercase', 'photoUrl', 'bio', 'updatedAt'
+          ])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == profileUid;
+    }
+
     // DEFAULT DENY
     match /{document=**} {
       allow read, write: if false;
