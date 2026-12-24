@@ -23,7 +23,7 @@ service cloud.firestore {
 
     // USERS
     match /users/{uid} {
-      allow read: if signedIn();
+      allow read: if owner(uid) || admin();
 
       allow create: if owner(uid)
         && !request.resource.data.keys().hasAny([
