@@ -150,7 +150,9 @@ public class HomeActivity extends Activity {
                 .setPositiveButton("খুঁজুন", (d, w) -> {
                     String q = input.getText().toString().trim();
                     if (q.isEmpty()) return;
-                    db.collection("users").orderBy("name").startAt(q).endAt(q + "\uf8ff")
+                    String keyword = q.toLowerCase(java.util.Locale.ROOT);
+                    db.collection("publicProfiles").orderBy("nameLowercase")
+                            .startAt(keyword).endAt(keyword + "\uf8ff")
                             .limit(30).get().addOnSuccessListener(s -> {
                                 ArrayList<String> labels = new ArrayList<>();
                                 ArrayList<DocumentSnapshot> docs = new ArrayList<>();
