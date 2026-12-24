@@ -112,31 +112,6 @@ service cloud.firestore {
       }
     }
 
-      // FOLLOWING
-      match /following/{targetUid} {
-        allow read: if owner(uid);
-
-        allow create, delete: if owner(uid)
-          && targetUid != uid;
-      }
-
-      // FOLLOWERS
-      match /followers/{followerUid} {
-        allow read: if signedIn();
-
-        allow create, delete: if owner(followerUid)
-          && followerUid != uid;
-      }
-
-      // FRIENDS
-      match /friends/{friendUid} {
-        allow read: if owner(uid);
-
-        allow create, delete: if signedIn()
-          && (owner(uid) || owner(friendUid))
-          && friendUid != uid;
-      }
-
       // BLOCKED USERS
       match /blockedUsers/{blockedUid} {
         allow read: if owner(uid);
