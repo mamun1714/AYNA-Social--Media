@@ -190,7 +190,7 @@ public class InboxActivity extends Activity {
                         chatList.addView(item);
 
                         if (!finalOtherUser.isEmpty()) {
-                            db.collection("users").document(finalOtherUser).get()
+                            db.collection("publicProfiles").document(finalOtherUser).get()
                                     .addOnSuccessListener(userDoc -> {
                                         String peerName = userDoc.getString("name");
                                         if (peerName != null && !peerName.trim().isEmpty()) {
