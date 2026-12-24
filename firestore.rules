@@ -160,8 +160,24 @@ service cloud.firestore {
           .affectedKeys().hasOnly([
             'commentsCount'
           ])
+        && request.resource.data.commentsCount is int
+        && resource.data.commentsCount is int
         && request.resource.data.commentsCount
           == resource.data.commentsCount + 1
+      ) || (
+        signedIn()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['likesCount'])
+        && request.resource.data.likesCount is int
+        && resource.data.likesCount is int
+        && (
+          (request.resource.data.likesCount == resource.data.likesCount + 1
+            && !exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+          || (request.resource.data.likesCount == resource.data.likesCount - 1
+            && exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+        )
       );
 
       allow delete: if signedIn()
@@ -174,8 +190,11 @@ service cloud.firestore {
 
         allow create: if owner(likerUid)
           && request.resource.data.keys().hasOnly([
-            'createdAt'
-          ]);
+            'userId', 'createdAt'
+          ])
+          && (!('userId' in request.resource.data)
+              || request.resource.data.userId == request.auth.uid)
+          && request.resource.data.createdAt == request.time;
 
         allow delete: if owner(likerUid);
       }
@@ -190,20 +209,53 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 10000
           && request.resource.data.createdAt == request.time
-          && (request.resource.data.parentCommentId == null
+          && (!('updatedAt' in request.resource.data)
+              || request.resource.data.updatedAt == request.time)
+          && (!('parentCommentId' in request.resource.data)
+              || request.resource.data.parentCommentId == null
               || request.resource.data.parentCommentId is string)
           && request.resource.data.keys().hasOnly([
-            'userId', 'userName', 'text', 'parentCommentId', 'createdAt'
+            'userId', 'userName', 'text', 'parentCommentId',
+            'createdAt', 'updatedAt'
           ]);
         allow update: if signedIn()
           && resource.data.userId == request.auth.uid
           && request.resource.data.userId == resource.data.userId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['text', 'updatedAt'])
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 10000;
+          && request.resource.data.text.size() <= 10000
+          && (!('updatedAt' in request.resource.data)
+              || request.resource.data.updatedAt == request.time);
         allow delete: if signedIn()
           && (resource.data.userId == request.auth.uid || admin());
+
+        match /replies/{replyId} {
+          allow read: if signedIn();
+          allow create: if signedIn()
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.userName is string
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 10000
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.keys().hasOnly([
+              'userId', 'userName', 'text', 'createdAt', 'updatedAt'
+            ]);
+          allow update: if signedIn()
+            && resource.data.userId == request.auth.uid
+            && request.resource.data.userId == resource.data.userId
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['text', 'updatedAt'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 10000
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if signedIn()
+            && (resource.data.userId == request.auth.uid || admin());
+        }
       }
     }
 
