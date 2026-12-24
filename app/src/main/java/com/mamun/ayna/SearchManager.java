@@ -133,7 +133,7 @@ public class SearchManager {
             return;
         }
 
-        db.collection("users")
+        db.collection("publicProfiles")
                 .document(userId)
                 .get()
                 .addOnSuccessListener(document -> {
