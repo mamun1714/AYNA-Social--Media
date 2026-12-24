@@ -63,7 +63,6 @@ service cloud.firestore {
       // FRIEND REQUESTS: stored under the receiver's user document.
       match /friendRequests/{senderUid} {
         allow read: if isOwner(userId) || isAdmin();
-
         allow create: if isOwner(userId)
           && senderUid != userId
           && request.resource.data.fromUserId == senderUid
@@ -73,25 +72,25 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'fromUserId', 'fromName', 'status', 'createdAt'
           ]);
-
-        // Accept/reject removes the incoming request; clients cannot rewrite it.
         allow delete: if isOwner(userId);
         allow update: if false;
       }
 
-      // FRIENDS: both sides are written only while accepting a real request.
+      // Both friend-list entries require the pending request being accepted.
       match /friends/{friendUid} {
         allow read: if isOwner(userId) || isAdmin();
-
         allow create: if signedIn()
           && friendUid != userId
           && request.resource.data.userId == friendUid
           && request.resource.data.createdAt == request.time
           && request.resource.data.keys().hasOnly(['userId', 'createdAt'])
-          && exists(
-            /databases/$(database)/documents/users/$(request.auth.uid)/friendRequests/$(userId)
+          && (
+            (request.auth.uid == userId
+              && exists(/databases/$(database)/documents/users/$(userId)/friendRequests/$(friendUid)))
+            || (request.auth.uid == friendUid
+              && exists(/databases/$(database)/documents/users/$(friendUid)/friendRequests/$(userId))
+            )
           );
-
         allow delete: if signedIn()
           && (isOwner(userId) || request.auth.uid == friendUid);
         allow update: if false;
@@ -100,35 +99,30 @@ service cloud.firestore {
       // FOLLOWING: only the account owner can add/remove its own targets.
       match /following/{targetUid} {
         allow read: if isOwner(userId) || isAdmin();
-        allow create, delete: if isOwner(userId)
+        allow create: if isOwner(userId)
           && targetUid != userId
-          && (
-            request.method == 'delete'
-            || (
-              request.resource.data.userId == userId
-              && request.resource.data.createdAt == request.time
-              && request.resource.data.keys().hasOnly(['userId', 'createdAt'])
-            )
-          );
+          && request.resource.data.userId == userId
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.keys().hasOnly(['userId', 'createdAt']);
+        allow delete: if isOwner(userId) && targetUid != userId;
         allow update: if false;
       }
 
-      // FOLLOWERS: only the follower can create/remove their own entry.
+      // FOLLOWERS: only the follower can add/remove their own entry.
       match /followers/{followerUid} {
         allow read: if signedIn();
-        allow create, delete: if signedIn()
+        allow create: if signedIn()
           && request.auth.uid == followerUid
           && followerUid != userId
-          && (
-            request.method == 'delete'
-            || (
-              request.resource.data.userId == userId
-              && request.resource.data.createdAt == request.time
-              && request.resource.data.keys().hasOnly(['userId', 'createdAt'])
-            )
-          );
+          && request.resource.data.userId == userId
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.keys().hasOnly(['userId', 'createdAt']);
+        allow delete: if signedIn()
+          && request.auth.uid == followerUid
+          && followerUid != userId;
         allow update: if false;
       }
+    }
     }
 
     // POSTS
