@@ -508,47 +508,92 @@ public class HomeActivity extends Activity {
     }
 
     private void showFriends() {
-        db.collection("friendRequests").whereEqualTo("to", uid).whereEqualTo("status", "pending")
-                .get().addOnSuccessListener(s -> {
+        db.collection("users").document(uid)
+                .collection("friendRequests")
+                .whereEqualTo("status", "pending")
+                .get()
+                .addOnSuccessListener(snapshot -> {
                     ArrayList<DocumentSnapshot> requests = new ArrayList<>();
                     ArrayList<String> labels = new ArrayList<>();
-                    for (DocumentSnapshot d : s) {
-                        requests.add(d);
-                        labels.add("Friend request: " + d.getString("from"));
+
+                    for (DocumentSnapshot request : snapshot.getDocuments()) {
+                        requests.add(request);
+                        String senderName = request.getString("fromName");
+                        if (senderName == null || senderName.trim().isEmpty()) {
+                            senderName = request.getString("fromUserId");
+                        }
+                        labels.add("Friend request: " + senderName);
                     }
+
                     labels.add("আমার Friends তালিকা");
-                    new AlertDialog.Builder(this).setTitle("Friends")
-                            .setItems(labels.toArray(new String[0]), (a, index) -> {
-                                if (index == requests.size()) loadFriends();
-                                else showRequestActions(requests.get(index));
-                            }).setNegativeButton("বন্ধ", null).show();
-                }).addOnFailureListener(e -> toast("Friends লোড হয়নি"));
+                    new AlertDialog.Builder(this)
+                            .setTitle("Friends")
+                            .setItems(labels.toArray(new String[0]), (dialog, index) -> {
+                                if (index == requests.size()) {
+                                    loadFriends();
+                                } else {
+                                    showRequestActions(requests.get(index));
+                                }
+                            })
+                            .setNegativeButton("বন্ধ", null)
+                            .show();
+                })
+                .addOnFailureListener(error ->
+                        toast("Friend Request লোড হয়নি: " + error.getMessage()));
     }
 
     private void showRequestActions(DocumentSnapshot request) {
-        new AlertDialog.Builder(this).setTitle("Friend Request")
-                .setItems(new String[]{"Accept", "Reject"}, (d, which) -> {
-                    String from = request.getString("from");
-                    if (from == null) return;
+        String senderId = request.getString("fromUserId");
+        if (senderId == null || senderId.trim().isEmpty()) {
+            senderId = request.getId();
+        }
+        final String requestSenderId = senderId;
+
+        new AlertDialog.Builder(this)
+                .setTitle("Friend Request")
+                .setItems(new String[]{"Accept", "Reject"}, (dialog, which) -> {
+                    FriendRequestManager manager = new FriendRequestManager();
+                    FriendRequestManager.Callback callback =
+                            new FriendRequestManager.Callback() {
+                                @Override public void onSuccess(String message) {
+                                    toast(message);
+                                    if (which == 0) loadFriends();
+                                }
+
+                                @Override public void onFailure(String error) {
+                                    toast(error == null
+                                            ? "Friend Request আপডেট হয়নি" : error);
+                                }
+                            };
+
                     if (which == 0) {
-                        Map<String, Object> f = new HashMap<>();
-                        f.put("createdAt", FieldValue.serverTimestamp());
-                        db.collection("users").document(uid).collection("friends").document(from).set(f);
-                        db.collection("users").document(from).collection("friends").document(uid).set(f);
+                        manager.acceptFriendRequest(requestSenderId, callback);
+                    } else {
+                        manager.rejectFriendRequest(requestSenderId, callback);
                     }
-                    request.getReference().delete();
-                }).show();
+                })
+                .setNegativeButton("বন্ধ", null)
+                .show();
     }
 
     private void loadFriends() {
         db.collection("users").document(uid).collection("friends").get()
-                .addOnSuccessListener(s -> {
+                .addOnSuccessListener(snapshot -> {
                     ArrayList<String> names = new ArrayList<>();
-                    for (DocumentSnapshot d : s) names.add(d.getId());
-                    new AlertDialog.Builder(this).setTitle("আমার Friends")
+                    for (DocumentSnapshot friend : snapshot.getDocuments()) {
+                        String friendName = friend.getString("name");
+                        names.add(friendName == null || friendName.trim().isEmpty()
+                                ? friend.getId() : friendName);
+                    }
+                    if (names.isEmpty()) names.add("এখনো কোনো Friend নেই");
+                    new AlertDialog.Builder(this)
+                            .setTitle("আমার Friends")
                             .setItems(names.toArray(new String[0]), null)
-                            .setPositiveButton("বন্ধ", null).show();
-                });
+                            .setPositiveButton("বন্ধ", null)
+                            .show();
+                })
+                .addOnFailureListener(error ->
+                        toast("Friends তালিকা লোড হয়নি: " + error.getMessage()));
     }
 
     private void sendNotification(String target, String type, String refId, String message) {
