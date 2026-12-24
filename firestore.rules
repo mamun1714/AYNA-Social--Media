@@ -27,8 +27,8 @@ service cloud.firestore {
 
       allow create: if owner(uid)
         && !request.resource.data.keys().hasAny([
-          'admin', 'role', 'balance',
-          'earnings', 'isAdmin'
+          'admin', 'isAdmin', 'role', 'permissions',
+          'balance', 'earnings', 'accountStatus'
         ]);
 
       allow update: if (
