@@ -231,7 +231,7 @@ public class FriendActivity extends Activity {
     }
 
     private void loadFriendDetails(String friendId) {
-        db.collection("users")
+        db.collection("publicProfiles")
             .document(friendId)
             .get()
             .addOnSuccessListener(user -> {
