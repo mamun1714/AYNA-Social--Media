@@ -183,30 +183,27 @@ service cloud.firestore {
       // COMMENTS AND REPLIES
       match /comments/{commentId} {
         allow read: if signedIn();
-
         allow create: if signedIn()
           && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
           && request.resource.data.text is string
-          && request.resource.data.parentCommentId
-            == null
-            || (
-              signedIn()
-              && request.resource.data.userId == request.auth.uid
-              && request.resource.data.text is string
-              && request.resource.data.parentCommentId is string
-            );
-
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 10000
+          && request.resource.data.createdAt == request.time
+          && (request.resource.data.parentCommentId == null
+              || request.resource.data.parentCommentId is string)
+          && request.resource.data.keys().hasOnly([
+            'userId', 'userName', 'text', 'parentCommentId', 'createdAt'
+          ]);
         allow update: if signedIn()
           && resource.data.userId == request.auth.uid
           && request.resource.data.userId == resource.data.userId
-          && request.resource.data.diff(resource.data)
-            .affectedKeys().hasOnly([
-              'text'
-            ]);
-
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 10000;
         allow delete: if signedIn()
-          && (resource.data.userId == request.auth.uid
-              || admin());
+          && (resource.data.userId == request.auth.uid || admin());
       }
     }
 
