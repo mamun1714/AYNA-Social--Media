@@ -1,15 +1,14 @@
-
 package com.mamun.ayna;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,42 +42,24 @@ public class ReportManager {
         return value != null && !value.trim().isEmpty();
     }
 
-    // Report a post
     public void reportPost(
             String postId,
             String postOwnerId,
             String reason,
             String details,
             ActionCallback callback) {
-
-        submitReport(
-                "post",
-                postId,
-                postOwnerId,
-                reason,
-                details,
-                callback
-        );
+        submitReport("post", postId, postOwnerId, reason, details, callback);
     }
 
-    // Report a user
     public void reportUser(
             String reportedUserId,
             String reason,
             String details,
             ActionCallback callback) {
-
-        submitReport(
-                "user",
-                reportedUserId,
-                reportedUserId,
-                reason,
-                details,
-                callback
-        );
+        submitReport("user", reportedUserId, reportedUserId,
+                reason, details, callback);
     }
 
-    // Save report in Firestore
     private void submitReport(
             String targetType,
             String targetId,
@@ -87,47 +68,49 @@ public class ReportManager {
             String details,
             ActionCallback callback) {
 
+        if (callback == null) return;
         String reporterId = currentUid();
 
         if (!valid(reporterId)) {
             callback.onError("Please login first");
             return;
         }
-
-        if (!valid(targetId) || !valid(reason)) {
+        if (!valid(targetId) || !valid(targetOwnerId) || !valid(reason)) {
             callback.onError("Report information is incomplete");
             return;
         }
-
         if (reporterId.equals(targetOwnerId)) {
             callback.onError("You cannot report yourself");
+            return;
+        }
+        if (!"post".equals(targetType) && !"user".equals(targetType)) {
+            callback.onError("Invalid report type");
             return;
         }
 
         Map<String, Object> report = new HashMap<>();
         report.put("reporterId", reporterId);
-        report.put("targetType", targetType);
-        report.put("targetId", targetId);
-        report.put("targetOwnerId", targetOwnerId);
         report.put("reason", reason.trim());
         report.put("details", details == null ? "" : details.trim());
         report.put("status", "pending");
-        report.put("createdAt", new Date());
+        report.put("createdAt", FieldValue.serverTimestamp());
 
-        db.collection("reports")
-                .add(report)
-                .addOnSuccessListener(documentReference ->
-                        callback.onSuccess())
-                .addOnFailureListener(e ->
-                        callback.onError(e.getMessage()));
+        if ("post".equals(targetType)) {
+            report.put("postId", targetId);
+            report.put("authorId", targetOwnerId);
+        } else {
+            report.put("targetUserId", targetId);
+        }
+
+        db.collection("reports").add(report)
+                .addOnSuccessListener(ref -> callback.onSuccess())
+                .addOnFailureListener(error ->
+                        callback.onError(error.getMessage()));
     }
 
-    // Listen to reports submitted by current user
-    public ListenerRegistration listenMyReports(
-            ReportsCallback callback) {
-
+    public ListenerRegistration listenMyReports(ReportsCallback callback) {
         String uid = currentUid();
-
+        if (callback == null) return null;
         if (!valid(uid)) {
             callback.onError("Please login first");
             return null;
@@ -137,86 +120,55 @@ public class ReportManager {
                 .whereEqualTo("reporterId", uid)
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .addSnapshotListener((snapshot, error) -> {
-
                     if (error != null) {
                         callback.onError(error.getMessage());
                         return;
                     }
-
-                    List<Map<String, Object>> result =
-                            new ArrayList<>();
-
+                    List<Map<String, Object>> result = new ArrayList<>();
                     if (snapshot != null) {
-                        for (DocumentSnapshot document :
-                                snapshot.getDocuments()) {
-
+                        for (DocumentSnapshot document : snapshot.getDocuments()) {
                             Map<String, Object> item =
                                     new HashMap<>(document.getData());
-
                             item.put("reportId", document.getId());
                             result.add(item);
                         }
                     }
-
                     callback.onLoaded(result);
                 });
     }
 
-    // Cancel a pending report submitted by current user
-    public void cancelMyReport(
-            String reportId,
-            ActionCallback callback) {
-
+    public void cancelMyReport(String reportId, ActionCallback callback) {
         String uid = currentUid();
-
+        if (callback == null) return;
         if (!valid(uid) || !valid(reportId)) {
             callback.onError("Invalid report information");
             return;
         }
 
-        db.collection("reports")
-                .document(reportId)
-                .get()
+        db.collection("reports").document(reportId).get()
                 .addOnSuccessListener(document -> {
-
                     if (!document.exists()) {
                         callback.onError("Report not found");
                         return;
                     }
-
-                    String reporterId =
-                            document.getString("reporterId");
-
-                    String status =
-                            document.getString("status");
-
-                    if (!uid.equals(reporterId)) {
+                    if (!uid.equals(document.getString("reporterId"))) {
                         callback.onError("Permission denied");
                         return;
                     }
-
-                    if (!"pending".equals(status)) {
-                        callback.onError(
-                                "Only pending reports can be cancelled"
-                        );
+                    if (!"pending".equals(document.getString("status"))) {
+                        callback.onError("Only pending reports can be cancelled");
                         return;
                     }
-
-                    document.getReference()
-                            .delete()
-                            .addOnSuccessListener(unused ->
-                                    callback.onSuccess())
-                            .addOnFailureListener(e ->
-                                    callback.onError(e.getMessage()));
+                    document.getReference().delete()
+                            .addOnSuccessListener(unused -> callback.onSuccess())
+                            .addOnFailureListener(error ->
+                                    callback.onError(error.getMessage()));
                 })
-                .addOnFailureListener(e ->
-                        callback.onError(e.getMessage()));
+                .addOnFailureListener(error ->
+                        callback.onError(error.getMessage()));
     }
 
-    // Stop report listener
     public void removeListener(ListenerRegistration listener) {
-        if (listener != null) {
-            listener.remove();
-        }
+        if (listener != null) listener.remove();
     }
 }
