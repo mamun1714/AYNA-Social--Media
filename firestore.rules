@@ -276,7 +276,8 @@ service cloud.firestore {
           ])
         && request.resource.data.read == true;
 
-      allow delete: if admin();
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
     }
 
     // REPORTS
