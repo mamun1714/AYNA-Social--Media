@@ -38,6 +38,7 @@
         <activity android:name=".ContentMonetizationActivity" android:exported="false" />
         <activity android:name=".CreatePostActivity" android:exported="false" />
         <activity android:name=".CreatorEarningsActivity" android:exported="false" />
+        <activity android:name=".CreatorStudioActivity" android:exported="false" />
         <activity android:name=".FriendActivity" android:exported="false" />
         <activity android:name=".HomeActivity" android:exported="false" />
         <activity android:name=".InboxActivity" android:exported="false" />
