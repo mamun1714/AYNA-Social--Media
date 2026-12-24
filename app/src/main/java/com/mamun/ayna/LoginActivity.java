@@ -1128,6 +1128,12 @@ public class LoginActivity extends Activity {
             .addOnSuccessListener(document -> {
 
                 if (document.exists()) {
+                    if ("suspended".equals(document.getString("accountStatus"))) {
+                        auth.signOut();
+                        showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
+                        return;
+                    }
+
                     String profileName = document.getString("name");
                     syncPublicProfile(
                             currentUser.getUid(),
