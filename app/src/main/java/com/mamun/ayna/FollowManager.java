@@ -4,7 +4,6 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 
@@ -80,9 +79,6 @@ public class FollowManager {
                         .collection("followers")
                         .document(currentUid);
 
-        DocumentReference currentUserRef =
-                db.collection("users").document(currentUid);
-
         DocumentReference targetUserRef =
                 db.collection("users").document(targetUserId);
 
@@ -107,18 +103,6 @@ public class FollowManager {
                 transaction.delete(followingRef);
                 transaction.delete(followerRef);
 
-                transaction.update(
-                        currentUserRef,
-                        "followingCount",
-                        FieldValue.increment(-1)
-                );
-
-                transaction.update(
-                        targetUserRef,
-                        "followersCount",
-                        FieldValue.increment(-1)
-                );
-
                 return false;
 
             } else {
@@ -127,34 +111,16 @@ public class FollowManager {
                         new HashMap<>();
 
                 followData.put("userId", currentUid);
-                followData.put(
-                        "createdAt",
-                        FieldValue.serverTimestamp()
-                );
+                followData.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
 
                 Map<String, Object> followerData =
                         new HashMap<>();
 
                 followerData.put("userId", targetUserId);
-                followerData.put(
-                        "createdAt",
-                        FieldValue.serverTimestamp()
-                );
+                followerData.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
 
                 transaction.set(followingRef, followData);
                 transaction.set(followerRef, followerData);
-
-                transaction.update(
-                        currentUserRef,
-                        "followingCount",
-                        FieldValue.increment(1)
-                );
-
-                transaction.update(
-                        targetUserRef,
-                        "followersCount",
-                        FieldValue.increment(1)
-                );
 
                 return true;
             }
@@ -213,25 +179,13 @@ public class FollowManager {
 
         return db.collection("users")
                 .document(userId)
+                .collection("followers")
                 .addSnapshotListener((snapshot, error) -> {
-
                     if (error != null) {
                         callback.onError(error);
                         return;
                     }
-
-                    if (snapshot == null || !snapshot.exists()) {
-                        callback.onError(
-                                new IllegalStateException("User পাওয়া যায়নি")
-                        );
-                        return;
-                    }
-
-                    Long count = snapshot.getLong("followersCount");
-
-                    callback.onCountChanged(
-                            count == null ? 0 : count
-                    );
+                    callback.onCountChanged(snapshot == null ? 0 : snapshot.size());
                 });
     }
 
@@ -246,25 +200,13 @@ public class FollowManager {
 
         return db.collection("users")
                 .document(userId)
+                .collection("following")
                 .addSnapshotListener((snapshot, error) -> {
-
                     if (error != null) {
                         callback.onError(error);
                         return;
                     }
-
-                    if (snapshot == null || !snapshot.exists()) {
-                        callback.onError(
-                                new IllegalStateException("User পাওয়া যায়নি")
-                        );
-                        return;
-                    }
-
-                    Long count = snapshot.getLong("followingCount");
-
-                    callback.onCountChanged(
-                            count == null ? 0 : count
-                    );
+                    callback.onCountChanged(snapshot == null ? 0 : snapshot.size());
                 });
     }
 
