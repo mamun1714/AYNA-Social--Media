@@ -220,16 +220,26 @@ public class CreatePostActivity extends Activity {
                     Map<String, Object> post = new HashMap<>();
 
                     String postId = UUID.randomUUID().toString();
+                    com.google.firebase.Timestamp createdAt =
+                            com.google.firebase.Timestamp.now();
 
+                    // Main feed schema used by HomeActivity and Firestore rules.
+                    post.put("userId", uid);
+                    post.put("userName", authorName);
+                    post.put("content", text);
+                    post.put("mediaUrl", mediaUrl);
+                    post.put("mediaType", type);
+                    post.put("timestamp", FieldValue.serverTimestamp());
+                    post.put("status", "active");
+                    post.put("likesCount", 0);
+                    post.put("commentsCount", 0);
+
+                    // Keep legacy aliases for older AYNA screens.
                     post.put("postId", postId);
                     post.put("uid", uid);
                     post.put("authorName", authorName);
                     post.put("text", text);
-                    post.put("mediaUrl", mediaUrl);
-                    post.put("mediaType", type);
-                    post.put("createdAt", FieldValue.serverTimestamp());
-                    post.put("likesCount", 0);
-                    post.put("commentsCount", 0);
+                    post.put("createdAt", createdAt);
 
                     db.collection("posts")
                             .document(postId)
