@@ -97,7 +97,7 @@ public class HomeActivity extends Activity {
         LinearLayout nav = row();
         nav.setPadding(3, 6, 3, 6);
         addButton(nav, "হোম", v -> { loadFeed(); loadStories(); });
-        addButton(nav, "বন্ধু", v -> showFriends());
+        addButton(nav, "বন্ধু", v -> openActivity("FriendActivity"));
         addButton(nav, "বার্তা", v -> openActivity("InboxActivity"));
         addButton(nav, "নোটিফাই", v -> showNotifications());
         addButton(nav, "Creator", v -> openActivity("CreatorStudioActivity"));
@@ -498,16 +498,16 @@ public class HomeActivity extends Activity {
     }
 
     private void sendFriendRequest(String targetId) {
-        String requestId = uid + "_" + targetId;
-        Map<String, Object> r = new HashMap<>();
-        r.put("from", uid); r.put("to", targetId);
-        r.put("status", "pending");
-        r.put("createdAt", FieldValue.serverTimestamp());
-        db.collection("friendRequests").document(requestId).set(r)
-                .addOnSuccessListener(x -> {
-                    sendNotification(targetId, "friend_request", requestId, currentName + " Friend Request পাঠিয়েছেন");
-                    toast("Friend Request পাঠানো হয়েছে");
-                }).addOnFailureListener(e -> toast("Request পাঠানো যায়নি"));
+        FriendRequestManager manager = new FriendRequestManager();
+        manager.sendFriendRequest(targetId, currentName,
+                new FriendRequestManager.Callback() {
+                    @Override public void onSuccess(String message) {
+                        toast(message);
+                    }
+                    @Override public void onFailure(String error) {
+                        toast(error == null ? "Request পাঠানো যায়নি" : error);
+                    }
+                });
     }
 
     private void showFriends() {
