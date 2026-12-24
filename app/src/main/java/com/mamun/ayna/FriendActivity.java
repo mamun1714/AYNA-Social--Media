@@ -266,24 +266,19 @@ public class FriendActivity extends Activity {
                         .setPositiveButton("হ্যাঁ", (dialog, which) -> {
                             unfriendButton.setEnabled(false);
 
-                            db.collection("users")
-                                .document(auth.getCurrentUser().getUid())
-                                .collection("friends")
-                                .document(friendId)
-                                .delete()
-                                .addOnSuccessListener(a -> {
-                                    db.collection("users")
-                                        .document(friendId)
-                                        .collection("friends")
-                                        .document(auth.getCurrentUser().getUid())
-                                        .delete();
-
-                                    showToast("Friend List থেকে সরানো হয়েছে");
-                                })
-                                .addOnFailureListener(e -> {
-                                    unfriendButton.setEnabled(true);
-                                    showToast("Unfriend করা যায়নি");
-                                });
+                            String myId = auth.getCurrentUser().getUid();
+                            com.google.firebase.firestore.WriteBatch batch = db.batch();
+                            batch.delete(db.collection("users").document(myId)
+                                    .collection("friends").document(friendId));
+                            batch.delete(db.collection("users").document(friendId)
+                                    .collection("friends").document(myId));
+                            batch.commit()
+                                    .addOnSuccessListener(a ->
+                                            showToast("Friend List থেকে সরানো হয়েছে"))
+                                    .addOnFailureListener(e -> {
+                                        unfriendButton.setEnabled(true);
+                                        showToast("Unfriend করা যায়নি");
+                                    });
                         })
                         .setNegativeButton("না", null)
                         .show();
