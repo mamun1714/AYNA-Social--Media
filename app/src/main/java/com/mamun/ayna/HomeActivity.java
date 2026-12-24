@@ -110,8 +110,8 @@ public class HomeActivity extends Activity {
             if (!d.exists()) return;
             String n = d.getString("name");
             if (n != null && !n.trim().isEmpty()) currentName = n;
-            Boolean a = d.getBoolean("isAdmin");
-            isAdmin = a != null && a;
+            Boolean a = d.getBoolean("admin");
+            isAdmin = Boolean.TRUE.equals(a);
         });
     }
 
