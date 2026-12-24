@@ -139,13 +139,16 @@ public class NotificationActivity extends Activity {
             String title = getStringValue(
                 notification, "title"
             );
+            if (title.isEmpty()) {
+                title = getStringValue(notification, "type");
+            }
 
             String message = getStringValue(
                 notification, "message"
             );
 
             boolean isRead = Boolean.TRUE.equals(
-                notification.get("isRead")
+                notification.get("read")
             );
 
             LinearLayout card = new LinearLayout(this);
