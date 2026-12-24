@@ -46,7 +46,8 @@ service cloud.firestore {
           || request.resource.data.role == 'user'
         );
 
-      allow update: if isOwner(userId)
+      allow update: if (
+        isOwner(userId)
         && request.resource.data.diff(resource.data)
           .affectedKeys()
           .hasNone([
@@ -55,8 +56,15 @@ service cloud.firestore {
             'balance',
             'earnings',
             'isAdmin',
-            'permissions'
-          ]);
+            'permissions',
+            'accountStatus'
+          ])
+      ) || (
+        isAdmin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['accountStatus'])
+        && request.resource.data.accountStatus in ['active', 'suspended']
+      );
 
       allow delete: if isAdmin();
 
