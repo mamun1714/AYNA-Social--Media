@@ -126,6 +126,17 @@ service cloud.firestore {
           && followerUid != userId;
         allow update: if false;
       }
+
+      // BLOCKED USERS: private list stored under the blocking account.
+      match /blockedUsers/{blockedUid} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && blockedUid != userId
+          && request.resource.data.userId == blockedUid
+          && request.resource.data.keys().hasOnly(['userId', 'blockedAt']);
+        allow delete: if isOwner(userId) && blockedUid != userId;
+        allow update: if false;
+      }
     }
 
     // POSTS
@@ -220,18 +231,49 @@ service cloud.firestore {
       allow read: if signedIn();
 
       allow create: if signedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.mediaType is string
+        && request.resource.data.keys().hasOnly([
+          'userId', 'userName', 'text', 'mediaUrl',
+          'mediaType', 'createdAt', 'expiresAt', 'viewCount'
+        ])
+        && (
+          !('viewCount' in request.resource.data)
+          || request.resource.data.viewCount == 0
+        );
 
-      allow update: if isAdmin()
+      allow update: if (
+        isAdmin()
+        || ownsDocument()
+      )
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'text', 'mediaUrl', 'mediaType', 'expiresAt'
+          ])
         || (
-          ownsDocument()
-          && request.resource.data.userId == resource.data.userId
+          signedIn()
           && request.resource.data.diff(resource.data)
-            .affectedKeys()
-            .hasNone(['userId', 'createdAt'])
+            .affectedKeys().hasOnly(['viewCount'])
+          && resource.data.viewCount is int
+          && request.resource.data.viewCount == resource.data.viewCount + 1
+          && !exists(/databases/$(database)/documents/stories/$(storyId)/views/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/stories/$(storyId)/views/$(request.auth.uid))
         );
 
       allow delete: if ownsDocument() || isAdmin();
+
+      match /views/{viewerUid} {
+        allow read: if signedIn()
+          && get(/databases/$(database)/documents/stories/$(storyId)).data.userId
+            == request.auth.uid;
+        allow create: if signedIn()
+          && viewerUid == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.viewedAt == request.time
+          && request.resource.data.keys().hasOnly(['userId', 'viewedAt']);
+        allow update, delete: if false;
+      }
     }
 
     // FRIEND REQUESTS
