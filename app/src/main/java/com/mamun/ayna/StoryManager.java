@@ -273,7 +273,8 @@ public class StoryManager {
                         callback.onError(e.getMessage()));
     }
 
-    // Listen to story viewers
+    // Listen to story viewers. Firestore rules allow only the owner
+    // of the parent story to read this subcollection.
     public ListenerRegistration listenStoryViewers(
             String storyId,
             ViewersCallback callback) {
@@ -288,50 +289,32 @@ public class StoryManager {
         DocumentReference storyRef =
                 getStoryReference(storyId);
 
-        return storyRef.get().addOnSuccessListener(story -> {
+        return storyRef.collection("views")
+                .orderBy("viewedAt", Query.Direction.DESCENDING)
+                .addSnapshotListener((snapshot, error) -> {
 
-            if (!story.exists()) {
-                callback.onError("Story not found");
-                return;
-            }
+                    if (error != null) {
+                        callback.onError(error.getMessage());
+                        return;
+                    }
 
-            if (!uid.equals(story.getString("userId"))) {
-                callback.onError(
-                        "Only the story owner can see viewers"
-                );
-                return;
-            }
+                    List<Map<String, Object>> result =
+                            new ArrayList<>();
 
-            storyRef.collection("views")
-                    .orderBy("viewedAt", Query.Direction.DESCENDING)
-                    .addSnapshotListener((snapshot, error) -> {
+                    if (snapshot != null) {
+                        for (DocumentSnapshot document :
+                                snapshot.getDocuments()) {
 
-                        if (error != null) {
-                            callback.onError(error.getMessage());
-                            return;
+                            Map<String, Object> item =
+                                    new HashMap<>(document.getData());
+
+                            item.put("viewerId", document.getId());
+                            result.add(item);
                         }
+                    }
 
-                        List<Map<String, Object>> result =
-                                new ArrayList<>();
-
-                        if (snapshot != null) {
-                            for (DocumentSnapshot document :
-                                    snapshot.getDocuments()) {
-
-                                Map<String, Object> item =
-                                        new HashMap<>(document.getData());
-
-                                item.put("viewerId", document.getId());
-                                result.add(item);
-                            }
-                        }
-
-                        callback.onLoaded(result);
-                    });
-
-        }).addOnFailureListener(e ->
-                callback.onError(e.getMessage()))
-                .getResult() == null ? null : null;
+                    callback.onLoaded(result);
+                });
     }
 
     // Delete a story (only its owner)
