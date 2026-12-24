@@ -80,7 +80,7 @@ public class FollowManager {
                         .document(currentUid);
 
         DocumentReference targetUserRef =
-                db.collection("users").document(targetUserId);
+                db.collection("publicProfiles").document(targetUserId);
 
         db.runTransaction(transaction -> {
 
