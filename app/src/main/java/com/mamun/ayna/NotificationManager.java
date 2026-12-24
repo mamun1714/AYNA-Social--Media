@@ -8,6 +8,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.FieldValue;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -77,18 +78,16 @@ public class NotificationManager {
         }
 
         Map<String, Object> data = new HashMap<>();
-        data.put("receiverId", receiverId);
-        data.put("senderId", isValid(senderId) ? senderId : currentUid);
+        data.put("userId", receiverId);
+        data.put("fromUserId", currentUid);
         data.put("type", type);
         data.put("title", title == null ? "" : title);
         data.put("message", message == null ? "" : message);
         data.put("relatedId", relatedId == null ? "" : relatedId);
-        data.put("isRead", false);
-        data.put("createdAt", new Date());
+        data.put("read", false);
+        data.put("createdAt", FieldValue.serverTimestamp());
 
-        db.collection("users")
-                .document(receiverId)
-                .collection("notifications")
+        db.collection("notifications")
                 .add(data)
                 .addOnSuccessListener(documentReference ->
                         callback.onSuccess())
@@ -107,9 +106,8 @@ public class NotificationManager {
             return null;
         }
 
-        return db.collection("users")
-                .document(uid)
-                .collection("notifications")
+        return db.collection("notifications")
+                .whereEqualTo("userId", uid)
                 .orderBy("createdAt", Query.Direction.DESCENDING)
                 .addSnapshotListener((snapshot, error) -> {
 
@@ -146,11 +144,9 @@ public class NotificationManager {
             return;
         }
 
-        db.collection("users")
-                .document(uid)
-                .collection("notifications")
+        db.collection("notifications")
                 .document(notificationId)
-                .update("isRead", true)
+                .update("read", true)
                 .addOnSuccessListener(unused -> callback.onSuccess())
                 .addOnFailureListener(e ->
                         callback.onError(e.getMessage()));
@@ -166,10 +162,9 @@ public class NotificationManager {
             return;
         }
 
-        db.collection("users")
-                .document(uid)
-                .collection("notifications")
-                .whereEqualTo("isRead", false)
+        db.collection("notifications")
+                .whereEqualTo("userId", uid)
+                .whereEqualTo("read", false)
                 .get()
                 .addOnSuccessListener(snapshot -> {
 
@@ -182,7 +177,7 @@ public class NotificationManager {
                             db.batch();
 
                     for (DocumentSnapshot document : snapshot.getDocuments()) {
-                        batch.update(document.getReference(), "isRead", true);
+                        batch.update(document.getReference(), "read", true);
                     }
 
                     batch.commit()
@@ -204,10 +199,9 @@ public class NotificationManager {
             return;
         }
 
-        db.collection("users")
-                .document(uid)
-                .collection("notifications")
-                .whereEqualTo("isRead", false)
+        db.collection("notifications")
+                .whereEqualTo("userId", uid)
+                .whereEqualTo("read", false)
                 .get()
                 .addOnSuccessListener(snapshot ->
                         callback.onCount(snapshot.size()))
@@ -227,9 +221,7 @@ public class NotificationManager {
             return;
         }
 
-        db.collection("users")
-                .document(uid)
-                .collection("notifications")
+        db.collection("notifications")
                 .document(notificationId)
                 .delete()
                 .addOnSuccessListener(unused -> callback.onSuccess())
