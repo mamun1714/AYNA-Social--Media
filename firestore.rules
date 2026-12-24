@@ -307,11 +307,11 @@ service cloud.firestore {
         );
 
       allow read: if signedIn()
-        && (resource.data.reporterId == request.auth.uid || isAdmin());
+        && (resource.data.reporterId == request.auth.uid || admin());
 
-      allow update: if isAdmin();
+      allow update: if admin();
 
-      allow delete: if isAdmin()
+      allow delete: if admin()
         || (
           signedIn()
           && resource.data.reporterId == request.auth.uid
