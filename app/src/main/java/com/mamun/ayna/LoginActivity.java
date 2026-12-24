@@ -1128,7 +1128,11 @@ public class LoginActivity extends Activity {
             .addOnSuccessListener(document -> {
 
                 if (document.exists()) {
-                    openHome();
+                    String profileName = document.getString("name");
+                    syncPublicProfile(
+                            currentUser.getUid(),
+                            profileName == null ? "AYNA User" : profileName
+                    );
                 } else {
                     showProfileCompletion();
                 }
@@ -1138,6 +1142,31 @@ public class LoginActivity extends Activity {
                     "Profile check failed: " + e.getMessage()
                 );
             });
+    }
+
+    // Publish only non-sensitive profile fields for search and chat.
+    private void syncPublicProfile(String userId, String name) {
+        String safeName = name == null || name.trim().isEmpty()
+                ? "AYNA User" : name.trim();
+
+        Map<String, Object> publicProfile = new HashMap<>();
+        publicProfile.put("uid", userId);
+        publicProfile.put("name", safeName);
+        publicProfile.put("nameLowercase", safeName.toLowerCase(java.util.Locale.ROOT));
+        publicProfile.put("username", safeName);
+        publicProfile.put("usernameLowercase", safeName.toLowerCase(java.util.Locale.ROOT));
+        publicProfile.put("photoUrl", "");
+        publicProfile.put("bio", "");
+        publicProfile.put("updatedAt", FieldValue.serverTimestamp());
+
+        db.collection("publicProfiles")
+                .document(userId)
+                .set(publicProfile)
+                .addOnSuccessListener(unused -> openHome())
+                .addOnFailureListener(error -> {
+                    showMessage("Public profile sync failed: " + error.getMessage());
+                    openHome();
+                });
     }
 
     private void showProfileCompletion() {
@@ -1266,8 +1295,8 @@ public class LoginActivity extends Activity {
 
                 saveProfileButton.setEnabled(true);
 
+                syncPublicProfile(currentUser.getUid(), name);
                 showMessage("Profile saved successfully");
-                openHome();
             })
             .addOnFailureListener(e -> {
 
