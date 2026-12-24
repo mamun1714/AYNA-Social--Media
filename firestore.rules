@@ -253,15 +253,19 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // NOTIFICATIONS
+    // NOTIFICATIONS: only the intended recipient can read/manage a notification.
     match /notifications/{notificationId} {
       allow create: if signedIn()
         && request.resource.data.fromUserId == request.auth.uid
         && request.resource.data.userId is string
+        && request.resource.data.userId != request.auth.uid
+        && request.resource.data.type is string
+        && request.resource.data.message is string
         && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly([
-          'userId', 'fromUserId', 'type',
-          'refId', 'message', 'read', 'createdAt'
+          'userId', 'fromUserId', 'type', 'refId',
+          'title', 'relatedId', 'message', 'read', 'createdAt'
         ]);
 
       allow read: if signedIn()
@@ -270,10 +274,8 @@ service cloud.firestore {
       allow update: if signedIn()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == resource.data.userId
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            'read'
-          ])
+        && request.resource.data.fromUserId == resource.data.fromUserId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
         && request.resource.data.read == true;
 
       allow delete: if signedIn()
