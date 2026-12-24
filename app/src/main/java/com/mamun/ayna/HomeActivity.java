@@ -483,18 +483,20 @@ public class HomeActivity extends Activity {
     }
 
     private void toggleFollow(String targetId) {
-        DocumentReference me = db.collection("users").document(uid)
-                .collection("following").document(targetId);
-        DocumentReference them = db.collection("users").document(targetId)
-                .collection("followers").document(uid);
-        db.runTransaction(t -> {
-            DocumentSnapshot s = t.get(me);
-            if (s.exists()) { t.delete(me); t.delete(them); return false; }
-            Map<String, Object> data = new HashMap<>();
-            data.put("createdAt", FieldValue.serverTimestamp());
-            t.set(me, data); t.set(them, data); return true;
-        }).addOnSuccessListener(f -> toast(f ? "Follow করেছেন" : "Unfollow করেছেন"))
-                .addOnFailureListener(e -> toast("Follow আপডেট হয়নি"));
+        FollowManager manager = new FollowManager();
+        manager.toggleFollow(targetId, new FollowManager.ActionCallback() {
+            @Override
+            public void onSuccess(boolean following) {
+                toast(following ? "Follow করেছেন" : "Unfollow করেছেন");
+            }
+
+            @Override
+            public void onError(Exception exception) {
+                toast(exception == null || exception.getMessage() == null
+                        ? "Follow আপডেট হয়নি"
+                        : exception.getMessage());
+            }
+        });
     }
 
     private void sendFriendRequest(String targetId) {
