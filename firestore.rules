@@ -218,12 +218,42 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'userId', 'userName', 'text',
           'mediaUrl', 'mediaType',
-          'createdAt', 'expiresAt'
-        ]);
+          'createdAt', 'expiresAt', 'viewCount'
+        ])
+        && (
+          !('viewCount' in request.resource.data)
+          || request.resource.data.viewCount == 0
+        );
 
-      allow update, delete: if signedIn()
-        && (resource.data.userId == request.auth.uid
-            || admin());
+      allow update: if (
+        signedIn()
+        && (resource.data.userId == request.auth.uid || admin())
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['text', 'mediaUrl', 'mediaType', 'expiresAt'])
+      ) || (
+        signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['viewCount'])
+        && resource.data.viewCount is int
+        && request.resource.data.viewCount == resource.data.viewCount + 1
+        && !exists(/databases/$(database)/documents/stories/$(storyId)/views/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/stories/$(storyId)/views/$(request.auth.uid))
+      );
+
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid || admin());
+
+      match /views/{viewerUid} {
+        allow read: if signedIn()
+          && get(/databases/$(database)/documents/stories/$(storyId)).data.userId
+            == request.auth.uid;
+        allow create: if signedIn()
+          && viewerUid == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.viewedAt == request.time
+          && request.resource.data.keys().hasOnly(['userId', 'viewedAt']);
+        allow update, delete: if false;
+      }
     }
 
     // FRIEND REQUESTS
