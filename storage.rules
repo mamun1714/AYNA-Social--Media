@@ -1,0 +1,47 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Post photos and videos: users may upload only to their own folder.
+    match /post_media/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource != null
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|video/.*');
+    }
+
+    // Story photos and videos.
+    match /stories/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource != null
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|video/.*');
+    }
+
+    // MediaUploadManager paths: media/photos/{uid}/... and media/videos/{uid}/...
+    match /media/{folder}/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && folder in ['photos', 'videos']
+        && request.resource != null
+        && request.resource.size < 100 * 1024 * 1024
+        && (
+          (folder == 'photos'
+            && request.resource.contentType.matches('image/.*'))
+          || (folder == 'videos'
+            && request.resource.contentType.matches('video/.*'))
+        );
+    }
+
+    // Deny every other object path.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
