@@ -76,6 +76,7 @@ public class ChatActivity extends Activity {
         }
 
         createScreen();
+        ensureChatDocument();
         listenForMessages();
     }
 
@@ -146,6 +147,19 @@ public class ChatActivity extends Activity {
 
         root.addView(inputArea);
         setContentView(root);
+    }
+
+    private void ensureChatDocument() {
+        Map<String, Object> chatData = new HashMap<>();
+        chatData.put("participants", java.util.Arrays.asList(currentUserId, receiverId));
+        chatData.put("receiverName", receiverName);
+        chatData.put("updatedAt", FieldValue.serverTimestamp());
+        db.collection("chats")
+                .document(chatId)
+                .set(chatData, SetOptions.merge())
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "চ্যাট শুরু করা যায়নি: " + e.getMessage(),
+                                Toast.LENGTH_LONG).show());
     }
 
     private void listenForMessages() {
@@ -256,6 +270,8 @@ public class ChatActivity extends Activity {
 
                     Map<String, Object> chatUpdate = new HashMap<>();
                     chatUpdate.put("lastMessage", message);
+                    chatUpdate.put("participants", java.util.Arrays.asList(currentUserId, receiverId));
+                    chatUpdate.put("receiverName", receiverName);
                     chatUpdate.put("updatedAt", FieldValue.serverTimestamp());
 
                     db.collection("chats")
