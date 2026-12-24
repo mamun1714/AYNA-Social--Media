@@ -214,21 +214,15 @@ public class HomeActivity extends Activity {
         Map<String, Object> p = new HashMap<>();
         // Keep the fields used by the current app and the published Firestore rules.
         p.put("userId", uid);
-        p.put("uid", uid);
         p.put("userName", currentName);
-        p.put("authorName", currentName);
         p.put("content", body);
-        p.put("text", body);
         p.put("mediaUrl", mediaUrl);
         p.put("mediaType", mediaType);
         p.put("timestamp", FieldValue.serverTimestamp());
-        p.put("createdAt", FieldValue.serverTimestamp());
         p.put("likesCount", 0);
         p.put("commentsCount", 0);
         p.put("status", "active");
-        // Create the document first so the postId field matches its Firestore document ID.
         DocumentReference postRef = db.collection("posts").document();
-        p.put("postId", postRef.getId());
         postRef.set(p).addOnSuccessListener(r -> {
             if (postInput != null) postInput.setText("");
             selectedPostUri = null;
@@ -409,7 +403,6 @@ public class HomeActivity extends Activity {
             if (s.exists()) t.delete(like);
             else {
                 Map<String, Object> likeData = new HashMap<>();
-                likeData.put("uid", uid);
                 likeData.put("createdAt", FieldValue.serverTimestamp());
                 t.set(like, likeData);
             }
@@ -462,14 +455,16 @@ public class HomeActivity extends Activity {
         if (body.isEmpty() || !isSafeContent(body)) { toast("Comment গ্রহণযোগ্য নয়"); return; }
         Map<String, Object> c = new HashMap<>();
         c.put("userId", uid);
-        c.put("uid", uid);
         c.put("userName", currentName);
-        c.put("authorName", currentName);
         c.put("text", body);
         c.put("parentCommentId", parentId);
         c.put("createdAt", FieldValue.serverTimestamp());
-        db.collection("posts").document(postId).collection("comments").add(c)
-                .addOnSuccessListener(r -> {
+        DocumentReference postRef = db.collection("posts").document(postId);
+        DocumentReference commentRef = postRef.collection("comments").document();
+        WriteBatch batch = db.batch();
+        batch.set(commentRef, c);
+        batch.update(postRef, "commentsCount", FieldValue.increment(1));
+        batch.commit().addOnSuccessListener(r -> {
                     toast(parentId == null ? "Comment যোগ হয়েছে" : "Reply যোগ হয়েছে");
                 }).addOnFailureListener(e -> toast("Comment পাঠানো যায়নি"));
     }
