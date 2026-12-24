@@ -103,10 +103,9 @@ public class MonetizationAdminActivity extends Activity {
                 .get()
                 .addOnSuccessListener(document -> {
 
-                    String role = document.getString("role");
+                    Boolean admin = document.getBoolean("admin");
 
-                    if (!"admin".equalsIgnoreCase(
-                            role == null ? "" : role.trim())) {
+                    if (!Boolean.TRUE.equals(admin)) {
 
                         statusText.setText(
                                 "Access denied. Administrator permission required."
