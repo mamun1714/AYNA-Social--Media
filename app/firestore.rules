@@ -225,28 +225,34 @@ service cloud.firestore {
         );
     }
 
-    // NOTIFICATIONS
+    // NOTIFICATIONS: receiver can read, mark read, or delete own notification.
     match /notifications/{notificationId} {
-
       allow read: if signedIn()
-        && resource.data.receiverId == request.auth.uid;
+        && resource.data.userId == request.auth.uid;
 
       allow create: if signedIn()
-        && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.fromUserId == request.auth.uid
+        && request.resource.data.userId is string
+        && request.resource.data.userId != request.auth.uid
+        && request.resource.data.read == false
+        && request.resource.data.type is string
+        && request.resource.data.refId is string
+        && request.resource.data.message is string
+        && request.resource.data.keys().hasOnly([
+          'userId', 'fromUserId', 'type', 'refId',
+          'message', 'read', 'createdAt'
+        ]);
 
       allow update: if signedIn()
-        && resource.data.receiverId == request.auth.uid
-        && request.resource.data.receiverId == resource.data.receiverId
-        && request.resource.data.senderId == resource.data.senderId
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.fromUserId == resource.data.fromUserId
         && request.resource.data.diff(resource.data)
-          .affectedKeys()
-          .hasNone([
-            'receiverId',
-            'senderId',
-            'createdAt'
-          ]);
+          .affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
 
-      allow delete: if isAdmin();
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
     }
 
     // REPORTS
