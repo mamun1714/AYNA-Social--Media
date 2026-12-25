@@ -654,26 +654,50 @@ public class HomeActivity extends Activity {
     }
 
     private void reportPost(String postId, String authorId) {
+        if (postId == null || postId.trim().isEmpty()
+                || authorId == null || authorId.trim().isEmpty()) {
+            toast("Post তথ্য পাওয়া যায়নি");
+            return;
+        }
         EditText reason = new EditText(this);
         reason.setHint("Report করার কারণ");
         new AlertDialog.Builder(this).setTitle("Post Report").setView(reason)
                 .setPositiveButton("জমা দিন", (d, w) -> {
                     String why = reason.getText().toString().trim();
-                    if (why.isEmpty()) { toast("কারণ লিখুন"); return; }
+                    if (why.isEmpty() || why.length() > 1000) {
+                        toast("১ থেকে ১০০০ অক্ষরের মধ্যে কারণ লিখুন");
+                        return;
+                    }
                     Map<String, Object> r = new HashMap<>();
-                    r.put("postId", postId); r.put("authorId", authorId);
-                    r.put("reporterId", uid); r.put("reason", why);
-                    r.put("status", "pending"); r.put("createdAt", FieldValue.serverTimestamp());
-                    db.collection("reports").add(r).addOnSuccessListener(x -> toast("Report জমা হয়েছে"));
+                    r.put("postId", postId);
+                    r.put("authorId", authorId);
+                    r.put("reporterId", uid);
+                    r.put("reason", why);
+                    r.put("status", "pending");
+                    r.put("createdAt", FieldValue.serverTimestamp());
+                    db.collection("reports").add(r)
+                            .addOnSuccessListener(x -> toast("Report জমা হয়েছে"))
+                            .addOnFailureListener(e ->
+                                    toast("Report জমা হয়নি: " + e.getMessage()));
                 }).setNegativeButton("বাতিল", null).show();
     }
 
     private void reportUser(String targetId) {
+        if (targetId == null || targetId.trim().isEmpty()
+                || targetId.equals(uid)) {
+            toast("এই ব্যবহারকারীকে Report করা যাবে না");
+            return;
+        }
         Map<String, Object> r = new HashMap<>();
-        r.put("targetUserId", targetId); r.put("reporterId", uid);
-        r.put("reason", "User report"); r.put("status", "pending");
+        r.put("targetUserId", targetId);
+        r.put("reporterId", uid);
+        r.put("reason", "User report");
+        r.put("status", "pending");
         r.put("createdAt", FieldValue.serverTimestamp());
-        db.collection("reports").add(r).addOnSuccessListener(x -> toast("Report জমা হয়েছে"));
+        db.collection("reports").add(r)
+                .addOnSuccessListener(x -> toast("Report জমা হয়েছে"))
+                .addOnFailureListener(e ->
+                        toast("Report জমা হয়নি: " + e.getMessage()));
     }
 
     private void confirmBlock(String targetId) {
