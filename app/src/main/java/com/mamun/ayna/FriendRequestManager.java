@@ -52,6 +52,8 @@ public class FriendRequestManager {
             String senderName,
             Callback callback) {
 
+        if (callback == null) return;
+
         String uid = currentUid();
 
         if (uid == null || targetId == null
@@ -61,7 +63,10 @@ public class FriendRequestManager {
             return;
         }
 
-        if (!start(targetId)) return;
+        if (!start(targetId)) {
+            callback.onFailure("এই Friend Request প্রক্রিয়াধীন আছে।");
+            return;
+        }
 
         DocumentReference incoming = db.collection("users")
                 .document(uid)
@@ -144,6 +149,10 @@ public class FriendRequestManager {
     public void acceptFriendRequest(
             String senderId, Callback callback) {
 
+        if (callback == null) return;
+
+        if (callback == null) return;
+
         String uid = currentUid();
 
         if (uid == null || senderId == null
@@ -153,7 +162,10 @@ public class FriendRequestManager {
             return;
         }
 
-        if (!start(senderId)) return;
+        if (!start(senderId)) {
+            callback.onFailure("এই Friend Request প্রক্রিয়াধীন আছে।");
+            return;
+        }
 
         DocumentReference request = db.collection("users")
                 .document(uid)
@@ -221,7 +233,10 @@ public class FriendRequestManager {
             return;
         }
 
-        if (!start(senderId)) return;
+        if (!start(senderId)) {
+            callback.onFailure("এই Friend Request প্রক্রিয়াধীন আছে।");
+            return;
+        }
 
         DocumentReference request = db.collection("users")
                 .document(uid)
