@@ -65,9 +65,9 @@ public class FriendManager {
             return;
         }
 
-        db.collection("Users")
+        db.collection("users")
                 .document(uid)
-                .collection("Friends")
+                .collection("friends")
                 .document(friendId)
                 .get()
                 .addOnSuccessListener(snapshot ->
@@ -85,9 +85,9 @@ public class FriendManager {
             return null;
         }
 
-        return db.collection("Users")
+        return db.collection("users")
                 .document(uid)
-                .collection("Friends")
+                .collection("friends")
                 .addSnapshotListener((snapshot, error) -> {
 
                     if (error != null) {
@@ -113,9 +113,9 @@ public class FriendManager {
             return null;
         }
 
-        return db.collection("Users")
+        return db.collection("users")
                 .document(userId)
-                .collection("Friends")
+                .collection("friends")
                 .addSnapshotListener((snapshot, error) -> {
 
                     if (error != null) {
@@ -156,15 +156,15 @@ public class FriendManager {
         }
 
         DocumentReference myFriend =
-                db.collection("Users")
+                db.collection("users")
                         .document(uid)
-                        .collection("Friends")
+                        .collection("friends")
                         .document(friendId);
 
         DocumentReference theirFriend =
-                db.collection("Users")
+                db.collection("users")
                         .document(friendId)
-                        .collection("Friends")
+                        .collection("friends")
                         .document(uid);
 
         myFriend.get().addOnSuccessListener(snapshot -> {
