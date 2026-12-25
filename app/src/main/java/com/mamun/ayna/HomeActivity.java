@@ -81,9 +81,16 @@ public class HomeActivity extends Activity {
 
         LinearLayout header = row();
         header.setPadding(14, 12, 14, 12);
-        TextView logo = text("আয়না  AYNA", 25, BLUE);
-        logo.setTypeface(null, 1);
-        header.addView(logo, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ayna_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(44, 44);
+        logoParams.setMargins(0, 0, 8, 0);
+        header.addView(logo, logoParams);
+
+        TextView brandName = text("AYNA", 23, BLUE);
+        brandName.setTypeface(null, 1);
+        header.addView(brandName, new LinearLayout.LayoutParams(0, -2, 1));
         addButton(header, "খুঁজুন", v -> searchUsers());
         addButton(header, "প্রোফাইল", v -> showProfile());
         root.addView(header);
