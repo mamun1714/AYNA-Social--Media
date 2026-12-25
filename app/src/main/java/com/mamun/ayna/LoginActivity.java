@@ -195,7 +195,7 @@ public class LoginActivity extends Activity {
         page.setPadding(28, 36, 28, 36);
 
         ImageView appLogo = new ImageView(this);
-        appLogo.setImageResource(R.drawable.ayna_logo);
+        appLogo.setImageResource(R.drawable.ayna_app_logo);
         appLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(112, 112);
         logoParams.setMargins(0, 0, 0, 10);
