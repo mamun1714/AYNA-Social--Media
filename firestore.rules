@@ -21,6 +21,21 @@ service cloud.firestore {
       return value is string && value.size() <= 10000;
     }
 
+    // A chat is allowed only while neither participant has blocked the other.
+    function notBlockedBetween(uidA, uidB) {
+      return !exists(/databases/$(database)/documents/users/$(uidA)/blockedUsers/$(uidB))
+        && !exists(/databases/$(database)/documents/users/$(uidB)/blockedUsers/$(uidA));
+    }
+
+    function chatParticipantsAllowed(participants) {
+      return participants is list
+        && participants.size() == 2
+        && participants[0] is string
+        && participants[1] is string
+        && participants[0] != participants[1]
+        && notBlockedBetween(participants[0], participants[1]);
+    }
+
     // USERS
     match /users/{uid} {
       allow read: if owner(uid) || admin();
@@ -404,13 +419,12 @@ service cloud.firestore {
     // PRIVATE CHATS: only the two listed participants can access a conversation.
     match /chats/{chatId} {
       allow read: if signedIn()
-        && request.auth.uid in resource.data.participants;
+        && request.auth.uid in resource.data.participants
+        && chatParticipantsAllowed(resource.data.participants);
 
       allow create: if signedIn()
-        && request.resource.data.participants is list
-        && request.resource.data.participants.size() == 2
+        && chatParticipantsAllowed(request.resource.data.participants)
         && request.auth.uid in request.resource.data.participants
-        && request.resource.data.participants[0] != request.resource.data.participants[1]
         && request.resource.data.receiverName is string
         && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
@@ -419,6 +433,7 @@ service cloud.firestore {
 
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
+        && chatParticipantsAllowed(resource.data.participants)
         && request.resource.data.participants == resource.data.participants
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['participants', 'receiverName', 'updatedAt', 'lastMessage'])
@@ -438,7 +453,10 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/chats/$(chatId))
             && request.auth.uid in get(
               /databases/$(database)/documents/chats/$(chatId)
-            ).data.participants;
+            ).data.participants
+            && chatParticipantsAllowed(get(
+              /databases/$(database)/documents/chats/$(chatId)
+            ).data.participants);
         }
 
         allow read: if isParticipant();
