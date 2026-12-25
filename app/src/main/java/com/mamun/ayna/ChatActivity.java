@@ -44,6 +44,7 @@ public class ChatActivity extends Activity {
     private EditText messageInput;
 
     private ListenerRegistration messageListener;
+    private boolean chatReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,7 +78,6 @@ public class ChatActivity extends Activity {
 
         createScreen();
         ensureChatDocument();
-        listenForMessages();
     }
 
     private void createScreen() {
@@ -164,6 +164,8 @@ public class ChatActivity extends Activity {
                                     Toast.LENGTH_LONG).show();
                             finish();
                         }
+                        chatReady = true;
+                        listenForMessages();
                         return;
                     }
 
@@ -174,6 +176,10 @@ public class ChatActivity extends Activity {
                     chatData.put("updatedAt", FieldValue.serverTimestamp());
 
                     chatRef.set(chatData)
+                            .addOnSuccessListener(unused -> {
+                                chatReady = true;
+                                listenForMessages();
+                            })
                             .addOnFailureListener(e ->
                                     Toast.makeText(this,
                                             "চ্যাট শুরু করা যায়নি: " + e.getMessage(),
@@ -258,6 +264,12 @@ public class ChatActivity extends Activity {
     }
 
     private void sendMessage() {
+        if (!chatReady) {
+            Toast.makeText(this, "চ্যাট প্রস্তুত হচ্ছে, একটু অপেক্ষা করুন",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         String message = messageInput.getText().toString().trim();
 
         if (message.isEmpty()) {
