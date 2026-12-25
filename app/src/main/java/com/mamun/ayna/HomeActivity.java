@@ -207,7 +207,7 @@ public class HomeActivity extends Activity {
         if (selectedPostUri == null) {
             publishPost(body, null, null);
         } else {
-            uploadMedia(selectedPostUri, "posts/" + uid + "/" + UUID.randomUUID(),
+            uploadMedia(selectedPostUri, "post_media/" + uid + "/" + UUID.randomUUID(),
                     url -> publishPost(body, url, selectedPostType));
         }
     }
