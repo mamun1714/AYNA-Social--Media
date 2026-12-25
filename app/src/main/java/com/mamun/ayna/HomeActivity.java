@@ -82,7 +82,7 @@ public class HomeActivity extends Activity {
         LinearLayout header = row();
         header.setPadding(14, 12, 14, 12);
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ayna_logo);
+        logo.setImageResource(R.drawable.ayna_app_logo);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(44, 44);
         logoParams.setMargins(0, 0, 8, 0);
