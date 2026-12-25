@@ -60,6 +60,7 @@ public class BlockManager {
             String userId,
             ActionCallback callback) {
 
+        if (callback == null) return;
         String currentUid = getCurrentUid();
 
         if (!isValid(currentUid)) {
@@ -116,6 +117,7 @@ public class BlockManager {
             String userId,
             StatusCallback callback) {
 
+        if (callback == null) return;
         String currentUid = getCurrentUid();
 
         if (!isValid(currentUid) || !isValid(userId)) {
@@ -136,6 +138,7 @@ public class BlockManager {
     public ListenerRegistration listenBlockedUsers(
             BlockListCallback callback) {
 
+        if (callback == null) return null;
         String currentUid = getCurrentUid();
 
         if (!isValid(currentUid)) {
