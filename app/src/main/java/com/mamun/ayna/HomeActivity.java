@@ -51,6 +51,7 @@ public class HomeActivity extends Activity {
     private String pendingStoryText = "";
     private final Set<String> blocked = new HashSet<>();
     private ListenerRegistration feedListener, notificationListener, storyListener;
+    private Button notificationButton;
     private final Map<String, ListenerRegistration> likeListeners = new HashMap<>();
 
     @Override public void onCreate(Bundle state) {
@@ -99,7 +100,7 @@ public class HomeActivity extends Activity {
         addButton(nav, "হোম", v -> { loadFeed(); loadStories(); });
         addButton(nav, "বন্ধু", v -> openActivity("FriendActivity"));
         addButton(nav, "বার্তা", v -> openActivity("InboxActivity"));
-        addButton(nav, "নোটিফাই", v -> showNotifications());
+        notificationButton = addButton(nav, "নোটিফাই", v -> showNotifications());
         addButton(nav, "Creator", v -> openActivity("CreatorStudioActivity"));
         root.addView(nav);
         setContentView(root);
@@ -630,8 +631,15 @@ public class HomeActivity extends Activity {
     private void listenNotifications() {
         notificationListener = db.collection("notifications").whereEqualTo("userId", uid)
                 .whereEqualTo("read", false).addSnapshotListener((s, e) -> {
-                    if (e == null && s != null && s.size() > 0) {
-                        // Unread count is available here for a badge if desired.
+                    if (e != null) {
+                        toast("Notification আপডেট হয়নি");
+                        return;
+                    }
+                    int unreadCount = s == null ? 0 : s.size();
+                    if (notificationButton != null) {
+                        notificationButton.setText(unreadCount > 0
+                                ? "নোটিফাই (" + unreadCount + ")"
+                                : "নোটিফাই");
                     }
                 });
     }
@@ -845,13 +853,14 @@ public class HomeActivity extends Activity {
         return t;
     }
 
-    private void addButton(LinearLayout parent, String label, View.OnClickListener action) {
+    private Button addButton(LinearLayout parent, String label, View.OnClickListener action) {
         Button b = new Button(this);
         b.setText(label);
         b.setTextSize(11);
         b.setAllCaps(false);
         b.setOnClickListener(action);
         parent.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+        return b;
     }
 
     private void toast(String message) {
