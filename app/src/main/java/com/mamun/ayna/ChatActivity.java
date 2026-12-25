@@ -150,15 +150,38 @@ public class ChatActivity extends Activity {
     }
 
     private void ensureChatDocument() {
-        Map<String, Object> chatData = new HashMap<>();
-        chatData.put("participants", java.util.Arrays.asList(currentUserId, receiverId));
-        chatData.put("receiverName", receiverName);
-        chatData.put("updatedAt", FieldValue.serverTimestamp());
-        db.collection("chats")
-                .document(chatId)
-                .set(chatData, SetOptions.merge())
+        com.google.firebase.firestore.DocumentReference chatRef =
+                db.collection("chats").document(chatId);
+
+        chatRef.get()
+                .addOnSuccessListener(snapshot -> {
+                    if (snapshot.exists()) {
+                        Object participants = snapshot.get("participants");
+                        if (!(participants instanceof java.util.List)
+                                || !((java.util.List<?>) participants).contains(currentUserId)
+                                || !((java.util.List<?>) participants).contains(receiverId)) {
+                            Toast.makeText(this, "এই চ্যাটে প্রবেশের অনুমতি নেই",
+                                    Toast.LENGTH_LONG).show();
+                            finish();
+                        }
+                        return;
+                    }
+
+                    Map<String, Object> chatData = new HashMap<>();
+                    chatData.put("participants",
+                            java.util.Arrays.asList(currentUserId, receiverId));
+                    chatData.put("receiverName", receiverName);
+                    chatData.put("updatedAt", FieldValue.serverTimestamp());
+
+                    chatRef.set(chatData)
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this,
+                                            "চ্যাট শুরু করা যায়নি: " + e.getMessage(),
+                                            Toast.LENGTH_LONG).show());
+                })
                 .addOnFailureListener(e ->
-                        Toast.makeText(this, "চ্যাট শুরু করা যায়নি: " + e.getMessage(),
+                        Toast.makeText(this,
+                                "চ্যাট যাচাই করা যায়নি: " + e.getMessage(),
                                 Toast.LENGTH_LONG).show());
     }
 
@@ -270,13 +293,11 @@ public class ChatActivity extends Activity {
 
                     Map<String, Object> chatUpdate = new HashMap<>();
                     chatUpdate.put("lastMessage", message);
-                    chatUpdate.put("participants", java.util.Arrays.asList(currentUserId, receiverId));
-                    chatUpdate.put("receiverName", receiverName);
                     chatUpdate.put("updatedAt", FieldValue.serverTimestamp());
 
                     db.collection("chats")
                             .document(chatId)
-                            .set(chatUpdate, SetOptions.merge())
+                            .update(chatUpdate)
                             .addOnFailureListener(e ->
                                     Toast.makeText(
                                             this,
