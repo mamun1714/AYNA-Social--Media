@@ -163,6 +163,7 @@ public class ChatActivity extends Activity {
                             Toast.makeText(this, "এই চ্যাটে প্রবেশের অনুমতি নেই",
                                     Toast.LENGTH_LONG).show();
                             finish();
+                            return;
                         }
                         chatReady = true;
                         listenForMessages();
