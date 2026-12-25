@@ -19,10 +19,11 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.Transaction;
+import com.google.firebase.functions.FirebaseFunctions;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 public class StarSenderActivity extends Activity {
 
@@ -310,172 +311,38 @@ public class StarSenderActivity extends Activity {
             String creatorUid,
             long stars
     ) {
-
         sendButton.setEnabled(false);
         sendButton.setText("Sending...");
 
-        DocumentReference senderWallet =
-                getWalletReference(senderUid);
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("creatorUid", creatorUid);
+        payload.put("stars", stars);
+        payload.put("requestId", UUID.randomUUID().toString());
 
-        DocumentReference creatorWallet =
-                getWalletReference(creatorUid);
+        FirebaseFunctions.getInstance("asia-south1")
+                .getHttpsCallable("sendStars")
+                .call(payload)
+                .addOnSuccessListener(result -> {
+                    sendButton.setEnabled(true);
+                    sendButton.setText("Send Stars");
 
-        DocumentReference platformWallet =
-                getPlatformWalletReference();
+                    creatorUidInput.setText("");
+                    starAmountInput.setText("");
 
-        DocumentReference creatorUser =
-                db.collection("users").document(creatorUid);
+                    showMessage("Stars sent successfully!");
+                    loadStarBalance();
+                })
+                .addOnFailureListener(error -> {
+                    sendButton.setEnabled(true);
+                    sendButton.setText("Send Stars");
 
-        DocumentReference transactionRecord =
-                db.collection("starTransactions").document();
-
-        long platformShare = calculatePlatformShare(stars);
-        long creatorShare = calculateCreatorShare(stars);
-
-        db.runTransaction((Transaction.Function<Void>) transaction -> {
-
-            DocumentSnapshot senderDoc =
-                    transaction.get(senderWallet);
-
-            DocumentSnapshot creatorDoc =
-                    transaction.get(creatorWallet);
-
-            DocumentSnapshot platformDoc =
-                    transaction.get(platformWallet);
-
-            DocumentSnapshot creatorUserDoc =
-                    transaction.get(creatorUser);
-
-            if (!creatorUserDoc.exists()) {
-                throw new IllegalStateException(
-                        "Creator account not found."
-                );
-            }
-
-            long senderBalance = getBalance(senderDoc);
-            long creatorBalance = getBalance(creatorDoc);
-            long platformBalance = getBalance(platformDoc);
-
-            if (senderBalance < stars) {
-                throw new IllegalStateException(
-                        "Insufficient Star Balance."
-                );
-            }
-
-            if (senderBalance < 0 ||
-                    creatorBalance < 0 ||
-                    platformBalance < 0) {
-                throw new IllegalStateException(
-                        "Invalid wallet balance."
-                );
-            }
-
-            if (creatorBalance > Long.MAX_VALUE - creatorShare ||
-                    platformBalance > Long.MAX_VALUE - platformShare) {
-                throw new IllegalStateException(
-                        "Wallet balance limit exceeded."
-                );
-            }
-
-            Map<String, Object> senderUpdates =
-                    new HashMap<>();
-
-            senderUpdates.put(
-                    "balanceStars",
-                    senderBalance - stars
-            );
-
-            senderUpdates.put(
-                    "updatedAt",
-                    FieldValue.serverTimestamp()
-            );
-
-            Map<String, Object> creatorUpdates =
-                    new HashMap<>();
-
-            creatorUpdates.put(
-                    "balanceStars",
-                    creatorBalance + creatorShare
-            );
-
-            creatorUpdates.put(
-                    "totalStarsReceived",
-                    FieldValue.increment(creatorShare)
-            );
-
-            creatorUpdates.put(
-                    "updatedAt",
-                    FieldValue.serverTimestamp()
-            );
-
-            Map<String, Object> platformUpdates =
-                    new HashMap<>();
-
-            platformUpdates.put(
-                    "balanceStars",
-                    platformBalance + platformShare
-            );
-
-            platformUpdates.put(
-                    "totalStarsReceived",
-                    FieldValue.increment(platformShare)
-            );
-
-            platformUpdates.put(
-                    "updatedAt",
-                    FieldValue.serverTimestamp()
-            );
-
-            Map<String, Object> record =
-                    new HashMap<>();
-
-            record.put("senderUid", senderUid);
-            record.put("creatorUid", creatorUid);
-            record.put("sentStars", stars);
-            record.put("platformShareStars", platformShare);
-            record.put("creatorShareStars", creatorShare);
-            record.put("status", "RECORDED");
-            record.put("createdAt", FieldValue.serverTimestamp());
-
-            transaction.set(senderWallet, senderUpdates);
-            transaction.set(
-                    creatorWallet,
-                    creatorUpdates,
-                    com.google.firebase.firestore.SetOptions.merge()
-            );
-
-            transaction.set(
-                    platformWallet,
-                    platformUpdates,
-                    com.google.firebase.firestore.SetOptions.merge()
-            );
-
-            transaction.set(transactionRecord, record);
-
-            return null;
-
-        }).addOnSuccessListener(unused -> {
-
-            sendButton.setEnabled(true);
-            sendButton.setText("Send Stars");
-
-            creatorUidInput.setText("");
-            starAmountInput.setText("");
-
-            showMessage("Stars sent successfully!");
-
-            loadStarBalance();
-
-        }).addOnFailureListener(error -> {
-
-            sendButton.setEnabled(true);
-            sendButton.setText("Send Stars");
-
-            showMessage(
-                    "Star sending failed: " +
-                    error.getMessage()
-            );
-        });
+                    showMessage(
+                            "Star sending failed: " +
+                            (error.getLocalizedMessage() == null
+                                    ? "Please try again."
+                                    : error.getLocalizedMessage())
+                    );
+                });
     }
 
     private long calculatePlatformShare(long stars) {
