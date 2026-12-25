@@ -151,8 +151,6 @@ public class FriendRequestManager {
 
         if (callback == null) return;
 
-        if (callback == null) return;
-
         String uid = currentUid();
 
         if (uid == null || senderId == null
@@ -223,6 +221,8 @@ public class FriendRequestManager {
     // 3. Reject Friend Request
     public void rejectFriendRequest(
             String senderId, Callback callback) {
+
+        if (callback == null) return;
 
         String uid = currentUid();
 
