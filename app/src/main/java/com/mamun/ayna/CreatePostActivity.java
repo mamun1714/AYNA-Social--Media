@@ -19,6 +19,7 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
+import com.google.firebase.storage.StorageMetadata;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -179,7 +180,16 @@ public class CreatePostActivity extends Activity {
                 .child(uid)
                 .child(fileName);
 
-        fileRef.putFile(mediaUri)
+        String contentType = getContentResolver().getType(mediaUri);
+        if (contentType == null || contentType.trim().isEmpty()) {
+            contentType = "image".equals(mediaType) ? "image/jpeg" : "video/mp4";
+        }
+
+        StorageMetadata metadata = new StorageMetadata.Builder()
+                .setContentType(contentType)
+                .build();
+
+        fileRef.putFile(mediaUri, metadata)
                 .addOnSuccessListener(taskSnapshot ->
                         fileRef.getDownloadUrl()
                                 .addOnSuccessListener(uri ->
