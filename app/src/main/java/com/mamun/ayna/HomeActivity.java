@@ -20,6 +20,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.*;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
+import com.google.firebase.storage.StorageMetadata;
 
 import java.util.*;
 
@@ -266,7 +267,16 @@ public class HomeActivity extends Activity {
 
     private void uploadMedia(Uri uri, String path, UploadDone done) {
         StorageReference ref = storage.getReference().child(path);
-        ref.putFile(uri).continueWithTask(task -> {
+        String contentType = getContentResolver().getType(uri);
+        if (contentType == null || contentType.trim().isEmpty()) {
+            String mediaType = path.startsWith("stories/")
+                    ? selectedStoryType : selectedPostType;
+            contentType = "video".equals(mediaType) ? "video/mp4" : "image/jpeg";
+        }
+        StorageMetadata metadata = new StorageMetadata.Builder()
+                .setContentType(contentType)
+                .build();
+        ref.putFile(uri, metadata).continueWithTask(task -> {
             if (!task.isSuccessful()) throw task.getException() != null
                     ? task.getException() : new Exception("Upload failed");
             return ref.getDownloadUrl();
