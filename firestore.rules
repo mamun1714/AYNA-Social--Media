@@ -505,6 +505,104 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == profileUid;
     }
 
+    // CREATOR MONETIZATION: clients may read their own verified result only.
+    match /creatorMonetization/{creatorUid} {
+      allow read: if signedIn()
+        && (request.auth.uid == creatorUid || admin());
+      // Earnings and eligibility are trusted-backend controlled.
+      allow create, update, delete: if false;
+    }
+
+    // MONETIZATION APPLICATIONS: users submit once for their own account.
+    match /monetizationApplications/{applicantUid} {
+      allow read: if signedIn()
+        && (request.auth.uid == applicantUid || admin());
+      allow create: if signedIn()
+        && request.auth.uid == applicantUid
+        && request.resource.data.userId == applicantUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.followersAtApplication is int
+        && request.resource.data.accountAgeDays is int
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'userId', 'followersAtApplication', 'accountAgeDays',
+          'status', 'createdAt'
+        ]);
+      allow update, delete: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedAt', 'reviewedBy']);
+    }
+
+    // PRIVATE PAYOUT DETAILS: only the account owner and admin can read.
+    match /users/{uid}/private/payout {
+      allow read: if owner(uid) || admin();
+      allow create: if owner(uid)
+        && request.resource.data.method in ['bKash', 'Nagad', 'Rocket']
+        && request.resource.data.accountName is string
+        && request.resource.data.accountName.size() > 0
+        && request.resource.data.accountNumber is string
+        && request.resource.data.accountNumber.size() > 0
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'method', 'accountName', 'accountNumber',
+          'verificationStatus', 'updatedAt'
+        ]);
+      allow update: if owner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['method', 'accountName', 'accountNumber', 'updatedAt'])
+        && request.resource.data.method in ['bKash', 'Nagad', 'Rocket']
+        && request.resource.data.accountName is string
+        && request.resource.data.accountNumber is string
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // CREATOR PAYOUT REQUESTS: creators may submit; only admin reviews.
+    match /payoutRequests/{payoutId} {
+      allow create: if signedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.createdAt == request.time;
+      allow read: if signedIn()
+        && (resource.data.creatorId == request.auth.uid || admin());
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
+    // OWNER REVENUE: readable by trusted admin only; never client-writable.
+    match /platformRevenue/{revenueId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    // STAR WALLETS: balances must be changed by a trusted backend only.
+    match /users/{uid}/private/starWallet {
+      allow read: if owner(uid) || admin();
+      allow write: if false;
+    }
+
+    match /platformWallets/{walletId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    // Star transaction history is visible only to sender, creator, or admin.
+    match /starTransactions/{transactionId} {
+      allow read: if signedIn()
+        && (resource.data.senderUid == request.auth.uid
+          || resource.data.creatorUid == request.auth.uid
+          || admin());
+      allow write: if false;
+    }
+
     // DEFAULT DENY
     match /{document=**} {
       allow read, write: if false;
