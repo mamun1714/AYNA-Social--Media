@@ -421,15 +421,33 @@ public class HomeActivity extends Activity {
                 .addOnSuccessListener(s -> {
                     ArrayList<String> labels = new ArrayList<>();
                     ArrayList<String> ids = new ArrayList<>();
+
                     for (DocumentSnapshot d : s) {
                         String name = d.getString("userName");
                         String body = d.getString("text");
-                        labels.add((name == null ? "User" : name) + ": " + (body == null ? "" : body));
+                        String parentId = d.getString("parentCommentId");
+                        boolean isReply = parentId != null && !parentId.trim().isEmpty();
+
+                        String label = (isReply ? "    ↳ " : "")
+                                + (name == null ? "User" : name)
+                                + ": " + (body == null ? "" : body);
+                        labels.add(label);
                         ids.add(d.getId());
                     }
+
+                    if (labels.isEmpty()) {
+                        labels.add("এখনো কোনো Comment নেই");
+                        ids.add("");
+                    }
+
                     String[] items = labels.toArray(new String[0]);
                     new AlertDialog.Builder(this).setTitle("Comments")
-                            .setItems(items, (a, index) -> promptReply(postId, ids.get(index)))
+                            .setItems(items, (a, index) -> {
+                                String selectedId = ids.get(index);
+                                if (!selectedId.isEmpty()) {
+                                    promptReply(postId, selectedId);
+                                }
+                            })
                             .setPositiveButton("নতুন Comment", (a, w) -> promptComment(postId))
                             .setNegativeButton("বন্ধ", null).show();
                 }).addOnFailureListener(e -> toast("Comment লোড হয়নি"));
