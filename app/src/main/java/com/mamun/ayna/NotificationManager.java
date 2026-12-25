@@ -60,6 +60,7 @@ public class NotificationManager {
             String relatedId,
             ActionCallback callback) {
 
+        if (callback == null) return;
         if (!isValid(receiverId) || !isValid(type)) {
             callback.onError("Invalid notification information");
             return;
@@ -99,6 +100,7 @@ public class NotificationManager {
     public ListenerRegistration listenNotifications(
             NotificationCallback callback) {
 
+        if (callback == null) return null;
         String uid = getCurrentUid();
 
         if (!isValid(uid)) {
@@ -137,6 +139,7 @@ public class NotificationManager {
             String notificationId,
             ActionCallback callback) {
 
+        if (callback == null) return;
         String uid = getCurrentUid();
 
         if (!isValid(uid) || !isValid(notificationId)) {
@@ -155,6 +158,7 @@ public class NotificationManager {
     // Mark all notifications as read
     public void markAllAsRead(ActionCallback callback) {
 
+        if (callback == null) return;
         String uid = getCurrentUid();
 
         if (!isValid(uid)) {
@@ -192,6 +196,7 @@ public class NotificationManager {
     // Get unread notification count
     public void getUnreadCount(CountCallback callback) {
 
+        if (callback == null) return;
         String uid = getCurrentUid();
 
         if (!isValid(uid)) {
