@@ -111,3 +111,49 @@ exports.sendStars = onCall(
     }
   }
 );
+
+
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+
+async function notifyAdmins(event, kind, title, message) {
+  const data = event.data && event.data.data();
+  if (!data) return;
+
+  const admins = await db.collection("users").where("admin", "==", true).get();
+  if (admins.empty) {
+    console.warn("No users with admin=true found for AYNA security notification.");
+    return;
+  }
+
+  const batch = db.batch();
+  admins.docs.forEach((adminDoc) => {
+    const notification = db.collection("notifications").doc();
+    batch.set(notification, {
+      userId: adminDoc.id,
+      fromUserId: "AYNA_SYSTEM",
+      type: kind,
+      title,
+      relatedId: event.params.reportId || event.params.payoutId,
+      message,
+      read: false,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  });
+  await batch.commit();
+}
+
+exports.notifyAdminsOfReport = onDocumentCreated(
+  { document: "reports/{reportId}", region: "asia-south1" },
+  (event) => notifyAdmins(
+    event, "admin_report", "নতুন Report এসেছে",
+    "AYNA-তে নতুন একটি রিপোর্ট পর্যালোচনার অপেক্ষায় আছে।"
+  )
+);
+
+exports.notifyAdminsOfPayout = onDocumentCreated(
+  { document: "payoutRequests/{payoutId}", region: "asia-south1" },
+  (event) => notifyAdmins(
+    event, "admin_payout", "নতুন Payout আবেদন",
+    "একটি নতুন payout আবেদন অনুমোদনের অপেক্ষায় আছে।"
+  )
+);
