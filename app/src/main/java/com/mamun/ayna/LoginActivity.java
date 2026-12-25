@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -193,11 +194,20 @@ public class LoginActivity extends Activity {
         page.setGravity(Gravity.CENTER);
         page.setPadding(28, 36, 28, 36);
 
+        ImageView appLogo = new ImageView(this);
+        appLogo.setImageResource(R.drawable.ayna_logo);
+        appLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(112, 112);
+        logoParams.setMargins(0, 0, 0, 10);
+        page.addView(appLogo, logoParams);
+
         TextView title = new TextView(this);
-        title.setText("আয়না");
+        title.setText("AYNA");
         title.setTextSize(36);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setTextColor(Color.rgb(23, 105, 170));
         title.setGravity(Gravity.CENTER);
+        page.addView(title);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("AYNA Social Media");
