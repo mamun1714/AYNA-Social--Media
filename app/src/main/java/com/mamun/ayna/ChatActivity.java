@@ -72,6 +72,12 @@ public class ChatActivity extends Activity {
             return;
         }
 
+        if (currentUserId.equals(receiverId)) {
+            Toast.makeText(this, "নিজের সঙ্গে চ্যাট করা যাবে না", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+
         if (receiverName == null || receiverName.trim().isEmpty()) {
             receiverName = "AYNA User";
         }
@@ -274,6 +280,11 @@ public class ChatActivity extends Activity {
         String message = messageInput.getText().toString().trim();
 
         if (message.isEmpty()) {
+            return;
+        }
+
+        if (message.length() > 10000) {
+            messageInput.setError("মেসেজ ১০,০০০ অক্ষরের মধ্যে লিখুন");
             return;
         }
 
