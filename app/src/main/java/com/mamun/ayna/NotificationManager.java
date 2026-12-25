@@ -219,6 +219,7 @@ public class NotificationManager {
             String notificationId,
             ActionCallback callback) {
 
+        if (callback == null) return;
         String uid = getCurrentUid();
 
         if (!isValid(uid) || !isValid(notificationId)) {
