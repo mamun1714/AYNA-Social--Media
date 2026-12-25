@@ -398,21 +398,23 @@ public class HomeActivity extends Activity {
     }
 
     private void toggleLike(String postId, String authorId) {
-        DocumentReference like = db.collection("posts").document(postId)
-                .collection("likes").document(uid);
-        db.runTransaction(t -> {
-            DocumentSnapshot s = t.get(like);
-            if (s.exists()) t.delete(like);
-            else {
-                Map<String, Object> likeData = new HashMap<>();
-                likeData.put("createdAt", FieldValue.serverTimestamp());
-                t.set(like, likeData);
+        LikeManager manager = new LikeManager();
+        manager.toggleLike(postId, new LikeManager.LikeCallback() {
+            @Override
+            public void onSuccess(boolean liked) {
+                if (liked && authorId != null && !authorId.equals(uid)) {
+                    sendNotification(authorId, "like", postId,
+                            currentName + " আপনার পোস্টে Like দিয়েছেন");
+                }
             }
-            return !s.exists();
-        }).addOnSuccessListener(added -> {
-            if (added && authorId != null && !authorId.equals(uid))
-                sendNotification(authorId, "like", postId, currentName + " আপনার পোস্টে Like দিয়েছেন");
-        }).addOnFailureListener(e -> toast("Like আপডেট হয়নি"));
+
+            @Override
+            public void onError(Exception exception) {
+                toast(exception == null || exception.getMessage() == null
+                        ? "Like আপডেট হয়নি"
+                        : "Like আপডেট হয়নি: " + exception.getMessage());
+            }
+        });
     }
 
     private void showComments(String postId) {
