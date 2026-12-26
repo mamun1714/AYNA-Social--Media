@@ -95,14 +95,43 @@ public class LoginActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        auth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
+        try {
+            auth = FirebaseAuth.getInstance();
+            db = FirebaseFirestore.getInstance();
 
-        createScreen();
+            createScreen();
 
-        if (auth.getCurrentUser() != null) {
-            checkUserProfile();
+            if (auth.getCurrentUser() != null) {
+                checkUserProfile();
+            }
+        } catch (Throwable error) {
+            android.util.Log.e("AYNA_STARTUP", "LoginActivity startup failed", error);
+            showStartupError(error);
         }
+    }
+
+    private void showStartupError(Throwable error) {
+        StringBuilder details = new StringBuilder();
+        details.append("AYNA could not start. Startup error:\n\n");
+        details.append(error.getClass().getName());
+        if (error.getMessage() != null) {
+            details.append("\n").append(error.getMessage());
+        }
+        for (StackTraceElement element : error.getStackTrace()) {
+            details.append("\n at ").append(element.toString());
+        }
+
+        TextView errorView = new TextView(this);
+        errorView.setText(details.toString());
+        errorView.setTextSize(13);
+        errorView.setTextColor(Color.BLACK);
+        errorView.setPadding(24, 24, 24, 24);
+        errorView.setTextIsSelectable(true);
+
+        ScrollView errorScroll = new ScrollView(this);
+        errorScroll.setFillViewport(true);
+        errorScroll.addView(errorView);
+        setContentView(errorScroll);
     }
 
     private GradientDrawable createBoxBackground(
