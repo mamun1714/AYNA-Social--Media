@@ -557,10 +557,7 @@ public class LoginActivity extends Activity {
         saveProfileButton.setVisibility(View.GONE);
         saveProfileButton.setOnClickListener(v -> saveProfile());
 
-        page.addView(title);
-        page.addView(subtitle);
-        page.addView(statusText);
-
+        // title, subtitle and statusText were already added to page above.
         signupCard.addView(stepTitleText);
         signupCard.addView(step1Layout);
         signupCard.addView(step2Layout);
