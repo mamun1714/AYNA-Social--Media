@@ -23,6 +23,7 @@ import android.text.InputType;
 
 import com.google.firebase.FirebaseException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.PhoneAuthCredential;
 import com.google.firebase.auth.PhoneAuthOptions;
@@ -1107,13 +1108,29 @@ public class LoginActivity extends Activity {
 
                 } else {
 
-                    String error = task.getException() != null
-                        ? task.getException().getMessage()
+                    Exception exception = task.getException();
+                    String error = exception != null
+                        ? exception.getMessage()
                         : "Unknown error";
 
-                    showMessage(
-                        "Registration failed: " + error
-                    );
+                    String errorCode = exception instanceof FirebaseAuthException
+                        ? ((FirebaseAuthException) exception).getErrorCode()
+                        : "";
+
+                    if ("ERROR_EMAIL_ALREADY_IN_USE".equals(errorCode)
+                            || (error != null && error.toLowerCase(java.util.Locale.ROOT)
+                                .contains("already in use"))) {
+                        // This email already has an account. Return to login
+                        // and keep the entered credentials so the user can sign in.
+                        showLoginMode();
+                        emailField.setText(email);
+                        passwordField.setText(password);
+                        showMessage(
+                            "এই ইমেইলে AYNA অ্যাকাউন্ট আগে থেকেই আছে। এখন Login with Email চাপুন।"
+                        );
+                    } else {
+                        showMessage("Registration failed: " + error);
+                    }
                 }
             });
     }
