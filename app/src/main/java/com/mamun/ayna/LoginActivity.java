@@ -1175,31 +1175,64 @@ public class LoginActivity extends Activity {
             return;
         }
 
-        db.collection("users")
-            .document(currentUser.getUid())
-            .get()
-            .addOnSuccessListener(document -> {
+        statusText.setText("প্রোফাইল যাচাই করা হচ্ছে...");
 
-                if (document.exists()) {
-                    if ("suspended".equals(document.getString("accountStatus"))) {
-                        auth.signOut();
-                        showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
-                        return;
-                    }
+        // Re-enable Firestore networking before requesting the profile.
+        // This is safe even when networking is already enabled.
+        db.enableNetwork()
+            .addOnCompleteListener(this, networkTask -> {
 
-                    String profileName = document.getString("name");
-                    syncPublicProfile(
-                            currentUser.getUid(),
-                            profileName == null ? "AYNA User" : profileName
+                if (!networkTask.isSuccessful()) {
+                    Exception networkError = networkTask.getException();
+                    android.util.Log.e(
+                        "AYNA_FIRESTORE",
+                        "Could not enable Firestore network",
+                        networkError
                     );
-                } else {
-                    showProfileCompletion();
+                    showMessage(
+                        "Firestore সংযোগ চালু করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+                    );
+                    return;
                 }
-            })
-            .addOnFailureListener(e -> {
-                showMessage(
-                    "Profile check failed: " + e.getMessage()
-                );
+
+                db.collection("users")
+                    .document(currentUser.getUid())
+                    .get()
+                    .addOnSuccessListener(document -> {
+
+                        statusText.setText("");
+
+                        if (document.exists()) {
+                            if ("suspended".equals(document.getString("accountStatus"))) {
+                                auth.signOut();
+                                showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
+                                return;
+                            }
+
+                            String profileName = document.getString("name");
+                            syncPublicProfile(
+                                    currentUser.getUid(),
+                                    profileName == null ? "AYNA User" : profileName
+                            );
+                        } else {
+                            showProfileCompletion();
+                        }
+                    })
+                    .addOnFailureListener(error -> {
+                        android.util.Log.e(
+                            "AYNA_FIRESTORE",
+                            "Profile document read failed. uid=" + currentUser.getUid(),
+                            error
+                        );
+
+                        String detail = error.getMessage() == null
+                            ? error.getClass().getSimpleName()
+                            : error.getMessage();
+
+                        showMessage(
+                            "Profile check failed: " + detail
+                        );
+                    });
             });
     }
 
