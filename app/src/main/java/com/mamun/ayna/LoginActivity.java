@@ -30,6 +30,8 @@ import com.google.firebase.auth.PhoneAuthOptions;
 import com.google.firebase.auth.PhoneAuthProvider;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.Source;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -253,6 +255,7 @@ public class LoginActivity extends Activity {
 
         subtitleParams.setMargins(0, 4, 0, 20);
         subtitle.setLayoutParams(subtitleParams);
+        page.addView(subtitle);
 
         statusText = new TextView(this);
         statusText.setTextSize(14);
@@ -267,6 +270,7 @@ public class LoginActivity extends Activity {
 
         statusParams.setMargins(0, 0, 0, 12);
         statusText.setLayoutParams(statusParams);
+        page.addView(statusText);
 
         nameField = new EditText(this);
         nameField.setHint("Your Full Name");
@@ -1172,66 +1176,98 @@ public class LoginActivity extends Activity {
         FirebaseUser currentUser = auth.getCurrentUser();
 
         if (currentUser == null) {
+            statusText.setText("");
             return;
         }
 
+        final String userId = currentUser.getUid();
         statusText.setText("প্রোফাইল যাচাই করা হচ্ছে...");
 
-        // Re-enable Firestore networking before requesting the profile.
-        // This is safe even when networking is already enabled.
-        db.enableNetwork()
-            .addOnCompleteListener(this, networkTask -> {
+        // Always check the server first so a stale offline cache cannot
+        // bypass a recent account suspension or incorrectly create a profile.
+        db.collection("users")
+            .document(userId)
+            .get(Source.SERVER)
+            .addOnSuccessListener(document -> {
 
-                if (!networkTask.isSuccessful()) {
-                    Exception networkError = networkTask.getException();
-                    android.util.Log.e(
-                        "AYNA_FIRESTORE",
-                        "Could not enable Firestore network",
-                        networkError
-                    );
-                    showMessage(
-                        "Firestore সংযোগ চালু করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
-                    );
+                if (isFinishing() || isDestroyed()) {
                     return;
                 }
 
+                statusText.setText("");
+
+                if (!document.exists()) {
+                    showProfileCompletion();
+                    return;
+                }
+
+                if ("suspended".equalsIgnoreCase(
+                        document.getString("accountStatus") == null
+                            ? ""
+                            : document.getString("accountStatus").trim())) {
+                    auth.signOut();
+                    showLoginMode();
+                    showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
+                    return;
+                }
+
+                String profileName = document.getString("name");
+                syncPublicProfile(
+                    userId,
+                    profileName == null ? "AYNA User" : profileName
+                );
+            })
+            .addOnFailureListener(error -> {
+
+                android.util.Log.w(
+                    "AYNA_FIRESTORE",
+                    "Server profile read failed; checking local cache. uid=" + userId,
+                    error
+                );
+
+                // Cache is only used to determine whether a profile is present.
+                // A cached document must not authorize entry because its
+                // accountStatus may be outdated while the device is offline.
                 db.collection("users")
-                    .document(currentUser.getUid())
-                    .get()
-                    .addOnSuccessListener(document -> {
+                    .document(userId)
+                    .get(Source.CACHE)
+                    .addOnSuccessListener(cachedDocument -> {
+
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
 
                         statusText.setText("");
 
-                        if (document.exists()) {
-                            if ("suspended".equals(document.getString("accountStatus"))) {
-                                auth.signOut();
-                                showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
-                                return;
-                            }
-
-                            String profileName = document.getString("name");
-                            syncPublicProfile(
-                                    currentUser.getUid(),
-                                    profileName == null ? "AYNA User" : profileName
+                        if (cachedDocument.exists()) {
+                            showMessage(
+                                "প্রোফাইল পাওয়া গেছে, কিন্তু সার্ভারের সাথে সংযোগ নেই। ইন্টারনেট চালু করে আবার চেষ্টা করুন।"
                             );
                         } else {
-                            showProfileCompletion();
+                            showMessage(
+                                "সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
+                            );
                         }
                     })
-                    .addOnFailureListener(error -> {
+                    .addOnFailureListener(cacheError -> {
+
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+
+                        statusText.setText("");
+
                         android.util.Log.e(
                             "AYNA_FIRESTORE",
-                            "Profile document read failed. uid=" + currentUser.getUid(),
-                            error
+                            "Profile cache read also failed. uid=" + userId,
+                            cacheError
                         );
 
                         String detail = error.getMessage() == null
                             ? error.getClass().getSimpleName()
                             : error.getMessage();
 
-                        showMessage(
-                            "Profile check failed: " + detail
-                        );
+                        showMessage("Profile check failed: " + detail);
                     });
             });
     }
@@ -1247,13 +1283,11 @@ public class LoginActivity extends Activity {
         publicProfile.put("nameLowercase", safeName.toLowerCase(java.util.Locale.ROOT));
         publicProfile.put("username", safeName);
         publicProfile.put("usernameLowercase", safeName.toLowerCase(java.util.Locale.ROOT));
-        publicProfile.put("photoUrl", "");
-        publicProfile.put("bio", "");
         publicProfile.put("updatedAt", FieldValue.serverTimestamp());
 
         db.collection("publicProfiles")
                 .document(userId)
-                .set(publicProfile)
+                .set(publicProfile, SetOptions.merge())
                 .addOnSuccessListener(unused -> openHome())
                 .addOnFailureListener(error -> {
                     showMessage("Public profile sync failed: " + error.getMessage());
@@ -1382,7 +1416,7 @@ public class LoginActivity extends Activity {
 
         db.collection("users")
             .document(currentUser.getUid())
-            .set(user)
+            .set(user, SetOptions.merge())
             .addOnSuccessListener(unused -> {
 
                 saveProfileButton.setEnabled(true);
