@@ -1183,81 +1183,60 @@ public class LoginActivity extends Activity {
         final String userId = currentUser.getUid();
         statusText.setText("প্রোফাইল যাচাই করা হচ্ছে...");
 
-        // Explicitly restore Firestore networking before the authenticated profile read.
-        // This does not change Firestore security rules or bypass server authorization.
-        db.enableNetwork()
-            .addOnCompleteListener(this, networkTask -> {
+        // Use Firestore's normal read behavior. It can use the local cache
+        // when offline and synchronize with the server when connectivity returns.
+        // Do not call enableNetwork() here: Firestore networking is enabled by
+        // default, and forcing a network transition during login can leave this
+        // profile check waiting before the document read even starts.
+        db.collection("users")
+            .document(userId)
+            .get()
+            .addOnSuccessListener(document -> {
 
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
 
-                if (!networkTask.isSuccessful()) {
-                    statusText.setText("");
-                    Exception networkError = networkTask.getException();
-                    android.util.Log.e(
-                        "AYNA_FIRESTORE",
-                        "Firestore enableNetwork failed. uid=" + userId,
-                        networkError
-                    );
-                    String detail = networkError == null
-                        ? "Unknown network initialization error"
-                        : networkError.getMessage();
-                    showMessage("Firestore network start failed: " + detail);
+                statusText.setText("");
+
+                if (!document.exists()) {
+                    showProfileCompletion();
                     return;
                 }
 
-                // Read from the server so account status is never decided from stale cache.
-                db.collection("users")
-                    .document(userId)
-                    .get(Source.SERVER)
-                    .addOnSuccessListener(document -> {
+                String accountStatus = document.getString("accountStatus");
+                if ("suspended".equalsIgnoreCase(
+                        accountStatus == null ? "" : accountStatus.trim())) {
+                    auth.signOut();
+                    showLoginMode();
+                    showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
+                    return;
+                }
 
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
+                String profileName = document.getString("name");
+                syncPublicProfile(
+                    userId,
+                    profileName == null ? "AYNA User" : profileName
+                );
+            })
+            .addOnFailureListener(error -> {
 
-                        statusText.setText("");
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
 
-                        if (!document.exists()) {
-                            showProfileCompletion();
-                            return;
-                        }
+                statusText.setText("");
+                android.util.Log.e(
+                    "AYNA_FIRESTORE",
+                    "Profile document read failed. uid=" + userId,
+                    error
+                );
 
-                        String accountStatus = document.getString("accountStatus");
-                        if ("suspended".equalsIgnoreCase(
-                                accountStatus == null ? "" : accountStatus.trim())) {
-                            auth.signOut();
-                            showLoginMode();
-                            showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
-                            return;
-                        }
+                String detail = error.getMessage() == null
+                    ? error.getClass().getSimpleName()
+                    : error.getMessage();
 
-                        String profileName = document.getString("name");
-                        syncPublicProfile(
-                            userId,
-                            profileName == null ? "AYNA User" : profileName
-                        );
-                    })
-                    .addOnFailureListener(error -> {
-
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
-
-                        statusText.setText("");
-                        android.util.Log.e(
-                            "AYNA_FIRESTORE",
-                            "Server profile document read failed. uid=" + userId,
-                            error
-                        );
-
-                        String detail = error.getMessage() == null
-                            ? error.getClass().getSimpleName()
-                            : error.getMessage();
-
-                        showMessage("Profile check failed: " + detail);
-                    });
+                showMessage("Profile check failed: " + detail);
             });
     }
 
