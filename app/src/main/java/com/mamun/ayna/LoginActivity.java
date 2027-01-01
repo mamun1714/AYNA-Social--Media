@@ -33,6 +33,12 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.Source;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONObject;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -1219,46 +1225,168 @@ public class LoginActivity extends Activity {
                 );
             })
             .addOnFailureListener(error -> {
+                // The Android Firestore SDK uses its own gRPC transport. If that
+                // transport reports UNAVAILABLE/offline, retry the same secured
+                // document read through Firestore's HTTPS REST endpoint.
+                // Firebase ID-token auth is still evaluated by Firestore Security Rules.
+                checkProfileViaRest(currentUser, userId, error);
+            });
+    }
 
-                android.util.Log.w(
-                    "AYNA_FIRESTORE",
-                    "Server profile read failed; checking local cache. uid=" + userId,
-                    error
-                );
+    // HTTPS fallback for devices/networks where Firestore SDK gRPC cannot connect.
+    // This is a server read authenticated with the current Firebase ID token;
+    // it does not bypass Firestore Security Rules or use cached profile data.
+    private void checkProfileViaRest(
+            FirebaseUser currentUser,
+            String userId,
+            Throwable sdkError) {
 
-                // Cache is only used to determine whether a profile is present.
-                // A cached document must not authorize entry because its
-                // accountStatus may be outdated while the device is offline.
-                db.collection("users")
-                    .document(userId)
-                    .get(Source.CACHE)
-                    .addOnSuccessListener(cachedDocument -> {
+        android.util.Log.w(
+            "AYNA_FIRESTORE",
+            "Firestore SDK read failed; trying authenticated HTTPS REST read. uid=" + userId,
+            sdkError
+        );
 
-                        if (isFinishing() || isDestroyed()) {
-                            return;
+        currentUser.getIdToken(false).addOnCompleteListener(this, tokenTask -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
+            if (!tokenTask.isSuccessful()
+                    || tokenTask.getResult() == null
+                    || tokenTask.getResult().getToken() == null) {
+                statusText.setText("");
+                Exception tokenError = tokenTask.getException();
+                showMessage("Firebase session token failed: " +
+                    (tokenError == null ? "Unknown token error" : tokenError.getMessage()));
+                return;
+            }
+
+            final String idToken = tokenTask.getResult().getToken();
+
+            new Thread(() -> {
+                HttpURLConnection connection = null;
+                int responseCode = -1;
+                String responseBody = "";
+                String requestError = null;
+
+                try {
+                    URL url = new URL(
+                        "https://firestore.googleapis.com/v1/projects/ayna-ffdf5"
+                        + "/databases/(default)/documents/users/" + userId
+                    );
+
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(15000);
+                    connection.setRequestProperty("Authorization", "Bearer " + idToken);
+                    connection.setRequestProperty("Accept", "application/json");
+
+                    responseCode = connection.getResponseCode();
+                    InputStream stream = responseCode >= 200 && responseCode < 400
+                        ? connection.getInputStream()
+                        : connection.getErrorStream();
+
+                    if (stream != null) {
+                        StringBuilder body = new StringBuilder();
+                        try (BufferedReader reader = new BufferedReader(
+                                new InputStreamReader(stream, "UTF-8"))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                body.append(line);
+                            }
                         }
+                        responseBody = body.toString();
+                    }
+                } catch (Exception error) {
+                    requestError = error.getClass().getSimpleName()
+                        + ": " + error.getMessage();
+                } finally {
+                    if (connection != null) {
+                        connection.disconnect();
+                    }
+                }
 
-                        statusText.setText("");
+                final int finalCode = responseCode;
+                final String finalBody = responseBody;
+                final String finalError = requestError;
 
-                        showFirestoreDiagnostic(error, cachedDocument.exists());
-                    })
-                    .addOnFailureListener(cacheError -> {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
 
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
+                    statusText.setText("");
 
-                        statusText.setText("");
-
+                    if (finalError != null) {
                         android.util.Log.e(
                             "AYNA_FIRESTORE",
-                            "Profile cache read also failed. uid=" + userId,
-                            cacheError
+                            "Firestore HTTPS fallback connection failed: " + finalError,
+                            sdkError
                         );
+                        showMessage(
+                            "Firestore SDK and HTTPS connection failed: " + finalError
+                        );
+                        return;
+                    }
 
-                        showFirestoreDiagnostic(error, false);
-                    });
-            });
+                    if (finalCode == 404) {
+                        // The authenticated server confirms that this user has no profile document.
+                        showProfileCompletion();
+                        return;
+                    }
+
+                    if (finalCode != 200) {
+                        android.util.Log.e(
+                            "AYNA_FIRESTORE",
+                            "Firestore HTTPS fallback returned HTTP " + finalCode
+                                + ": " + finalBody,
+                            sdkError
+                        );
+                        showMessage(
+                            "Firestore server returned HTTP " + finalCode
+                                + ". Check Firestore access and project status."
+                        );
+                        return;
+                    }
+
+                    try {
+                        JSONObject document = new JSONObject(finalBody);
+                        JSONObject fields = document.optJSONObject("fields");
+
+                        JSONObject statusField = fields == null
+                            ? null : fields.optJSONObject("accountStatus");
+                        String accountStatus = statusField == null
+                            ? "" : statusField.optString("stringValue", "");
+
+                        if ("suspended".equalsIgnoreCase(accountStatus.trim())) {
+                            auth.signOut();
+                            showLoginMode();
+                            showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
+                            return;
+                        }
+
+                        JSONObject nameField = fields == null
+                            ? null : fields.optJSONObject("name");
+                        String profileName = nameField == null
+                            ? "AYNA User" : nameField.optString("stringValue", "AYNA User");
+
+                        syncPublicProfile(
+                            userId,
+                            profileName.trim().isEmpty() ? "AYNA User" : profileName
+                        );
+                    } catch (Exception parseError) {
+                        android.util.Log.e(
+                            "AYNA_FIRESTORE",
+                            "Could not parse Firestore HTTPS response: " + finalBody,
+                            parseError
+                        );
+                        showMessage("Firestore profile response could not be read.");
+                    }
+                });
+            }, "AYNA-Firestore-HTTPS-Fallback").start();
+        });
     }
 
     // Show the real Firestore failure code and root-cause chain on screen.
