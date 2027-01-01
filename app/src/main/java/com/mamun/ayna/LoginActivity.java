@@ -32,6 +32,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.Source;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -1239,15 +1240,7 @@ public class LoginActivity extends Activity {
 
                         statusText.setText("");
 
-                        if (cachedDocument.exists()) {
-                            showMessage(
-                                "প্রোফাইল পাওয়া গেছে, কিন্তু সার্ভারের সাথে সংযোগ নেই। ইন্টারনেট চালু করে আবার চেষ্টা করুন।"
-                            );
-                        } else {
-                            showMessage(
-                                "সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
-                            );
-                        }
+                        showFirestoreDiagnostic(error, cachedDocument.exists());
                     })
                     .addOnFailureListener(cacheError -> {
 
@@ -1263,13 +1256,60 @@ public class LoginActivity extends Activity {
                             cacheError
                         );
 
-                        String detail = error.getMessage() == null
-                            ? error.getClass().getSimpleName()
-                            : error.getMessage();
-
-                        showMessage("Profile check failed: " + detail);
+                        showFirestoreDiagnostic(error, false);
                     });
             });
+    }
+
+    // Show the real Firestore failure code and root-cause chain on screen.
+    // This is diagnostic only; it does not bypass security rules or authorize login.
+    private void showFirestoreDiagnostic(Throwable error, boolean cachedProfileFound) {
+        StringBuilder details = new StringBuilder();
+        details.append("AYNA Firestore connection failed\\n");
+
+        if (error instanceof FirebaseFirestoreException) {
+            FirebaseFirestoreException firestoreError =
+                (FirebaseFirestoreException) error;
+            details.append("Firestore code: ")
+                .append(firestoreError.getCode().name())
+                .append("\\n");
+        } else {
+            details.append("Error type: ")
+                .append(error.getClass().getName())
+                .append("\\n");
+        }
+
+        details.append("Message: ")
+            .append(error.getMessage() == null ? "No message" : error.getMessage())
+            .append("\\n");
+        details.append("Cached profile: ")
+            .append(cachedProfileFound ? "FOUND (not authorized for login)" : "NOT FOUND / unavailable");
+
+        Throwable cause = error.getCause();
+        int depth = 0;
+        while (cause != null && cause != error && depth < 4) {
+            details.append("\\nCause ").append(depth + 1).append(": ")
+                .append(cause.getClass().getName());
+            if (cause.getMessage() != null) {
+                details.append(" — ").append(cause.getMessage());
+            }
+            cause = cause.getCause();
+            depth++;
+        }
+
+        String diagnostic = details.toString();
+        android.util.Log.e("AYNA_FIRESTORE", diagnostic, error);
+
+        if (statusText != null) {
+            statusText.setTextColor(Color.rgb(180, 35, 35));
+            statusText.setGravity(Gravity.CENTER);
+            statusText.setTextIsSelectable(true);
+            statusText.setText(diagnostic);
+        }
+        showMessage("Firestore error: " +
+            (error instanceof FirebaseFirestoreException
+                ? ((FirebaseFirestoreException) error).getCode().name()
+                : error.getClass().getSimpleName()));
     }
 
     // Publish only non-sensitive profile fields for search and chat.
