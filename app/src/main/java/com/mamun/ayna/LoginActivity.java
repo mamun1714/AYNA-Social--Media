@@ -1265,30 +1265,30 @@ public class LoginActivity extends Activity {
     // This is diagnostic only; it does not bypass security rules or authorize login.
     private void showFirestoreDiagnostic(Throwable error, boolean cachedProfileFound) {
         StringBuilder details = new StringBuilder();
-        details.append("AYNA Firestore connection failed\\n");
+        details.append("AYNA Firestore connection failed\n");
 
         if (error instanceof FirebaseFirestoreException) {
             FirebaseFirestoreException firestoreError =
                 (FirebaseFirestoreException) error;
             details.append("Firestore code: ")
                 .append(firestoreError.getCode().name())
-                .append("\\n");
+                .append("\n");
         } else {
             details.append("Error type: ")
                 .append(error.getClass().getName())
-                .append("\\n");
+                .append("\n");
         }
 
         details.append("Message: ")
             .append(error.getMessage() == null ? "No message" : error.getMessage())
-            .append("\\n");
+            .append("\n");
         details.append("Cached profile: ")
             .append(cachedProfileFound ? "FOUND (not authorized for login)" : "NOT FOUND / unavailable");
 
         Throwable cause = error.getCause();
         int depth = 0;
         while (cause != null && cause != error && depth < 4) {
-            details.append("\\nCause ").append(depth + 1).append(": ")
+            details.append("\nCause ").append(depth + 1).append(": ")
                 .append(cause.getClass().getName());
             if (cause.getMessage() != null) {
                 details.append(" — ").append(cause.getMessage());
