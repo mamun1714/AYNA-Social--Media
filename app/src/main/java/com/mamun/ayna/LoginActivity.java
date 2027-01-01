@@ -1183,14 +1183,11 @@ public class LoginActivity extends Activity {
         final String userId = currentUser.getUid();
         statusText.setText("প্রোফাইল যাচাই করা হচ্ছে...");
 
-        // Use Firestore's normal read behavior. It can use the local cache
-        // when offline and synchronize with the server when connectivity returns.
-        // Do not call enableNetwork() here: Firestore networking is enabled by
-        // default, and forcing a network transition during login can leave this
-        // profile check waiting before the document read even starts.
+        // Always check the server first so a stale offline cache cannot
+        // bypass a recent account suspension or incorrectly create a profile.
         db.collection("users")
             .document(userId)
-            .get()
+            .get(Source.SERVER)
             .addOnSuccessListener(document -> {
 
                 if (isFinishing() || isDestroyed()) {
@@ -1204,9 +1201,10 @@ public class LoginActivity extends Activity {
                     return;
                 }
 
-                String accountStatus = document.getString("accountStatus");
                 if ("suspended".equalsIgnoreCase(
-                        accountStatus == null ? "" : accountStatus.trim())) {
+                        document.getString("accountStatus") == null
+                            ? ""
+                            : document.getString("accountStatus").trim())) {
                     auth.signOut();
                     showLoginMode();
                     showMessage("এই অ্যাকাউন্টটি Admin সাময়িকভাবে বন্ধ করেছেন।");
@@ -1221,25 +1219,60 @@ public class LoginActivity extends Activity {
             })
             .addOnFailureListener(error -> {
 
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
-
-                statusText.setText("");
-                android.util.Log.e(
+                android.util.Log.w(
                     "AYNA_FIRESTORE",
-                    "Profile document read failed. uid=" + userId,
+                    "Server profile read failed; checking local cache. uid=" + userId,
                     error
                 );
 
-                String detail = error.getMessage() == null
-                    ? error.getClass().getSimpleName()
-                    : error.getMessage();
+                // Cache is only used to determine whether a profile is present.
+                // A cached document must not authorize entry because its
+                // accountStatus may be outdated while the device is offline.
+                db.collection("users")
+                    .document(userId)
+                    .get(Source.CACHE)
+                    .addOnSuccessListener(cachedDocument -> {
 
-                showMessage("Profile check failed: " + detail);
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+
+                        statusText.setText("");
+
+                        if (cachedDocument.exists()) {
+                            showMessage(
+                                "প্রোফাইল পাওয়া গেছে, কিন্তু সার্ভারের সাথে সংযোগ নেই। ইন্টারনেট চালু করে আবার চেষ্টা করুন।"
+                            );
+                        } else {
+                            showMessage(
+                                "সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।"
+                            );
+                        }
+                    })
+                    .addOnFailureListener(cacheError -> {
+
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+
+                        statusText.setText("");
+
+                        android.util.Log.e(
+                            "AYNA_FIRESTORE",
+                            "Profile cache read also failed. uid=" + userId,
+                            cacheError
+                        );
+
+                        String detail = error.getMessage() == null
+                            ? error.getClass().getSimpleName()
+                            : error.getMessage();
+
+                        showMessage("Profile check failed: " + detail);
+                    });
             });
     }
 
+    // Publish only non-sensitive profile fields for search and chat.
     private void syncPublicProfile(String userId, String name) {
         String safeName = name == null || name.trim().isEmpty()
                 ? "AYNA User" : name.trim();
